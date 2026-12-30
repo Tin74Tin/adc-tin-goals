@@ -43,13 +43,12 @@ label.chk{display:flex;gap:10px;align-items:center;min-height:44px}input[type=ch
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--btn);color:var(--btnink);border-radius:12px;padding:8px 16px;display:flex;gap:12px;align-items:center;max-width:92vw}#toast[hidden]{display:none}#toast button{background:none;border:0;color:inherit;text-decoration:underline}
 details table{border-collapse:collapse;width:100%;max-width:460px}td,th{text-align:right;padding:5px 8px;border-bottom:1px solid var(--rule);font-variant-numeric:tabular-nums}td:first-child,th:first-child{text-align:left}summary{cursor:pointer;min-height:44px;padding-top:10px;font-weight:600}
 
-.gate{max-width:460px}.gate button:disabled{opacity:.6}#who{order:-1;flex:1 0 100%;min-width:0;font:400 clamp(52px,13vw,96px)/1 'Racing Sans One',Figtree,system-ui,sans-serif;letter-spacing:.01em;overflow-wrap:anywhere;text-shadow:.045em .045em 0 #242322}
-#who:empty{display:none}.brand:has(#who:not(:empty)) h1{font-size:clamp(22px,4vw,28px)}
+.gate{max-width:460px}.gate button:disabled{opacity:.6}#title.big{flex:1 1 100%;min-width:0;font:400 72px/1.05 'Racing Sans One',Figtree,system-ui,sans-serif;letter-spacing:.01em;overflow-wrap:anywhere;text-shadow:.045em .045em 0 #242322}
 </style></head><body>
 <div class="wrap">
 <header>
 <div class="row sp"><img id="logo" src="logo.png" alt="ADC-TIN, success, our choice" width="86" height="112"><div class="row tabs" id="tabs"></div></div>
-<div class="brand row sp"><h1 id="title">Goals</h1><div id="who"></div></div>
+<div class="brand row sp"><h1 id="title">Goals</h1></div>
 </header>
 <main id="main"></main>
 </div>

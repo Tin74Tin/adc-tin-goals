@@ -151,8 +151,7 @@ const tip=$('tip'),show=ev=>{const b=box.getBoundingClientRect(),k=Math.max(1,Ma
 box.onpointermove=show;box.onpointerdown=show;box.onpointerleave=()=>tip.hidden=true}
 function render(){const f=document.activeElement?.id;
 $('tabs').innerHTML='<button data-do="out">Sign out</button>';
-$('who').textContent=ui.view==='mine'?me().name:who.name;
-$('title').textContent=(ui.view==='mine'?'My goals ':'Team goals ')+YEAR;
+$('title').textContent=(ui.view==='mine'?me().name:'Team')+' Goals '+YEAR;fitTitle();
 $('main').innerHTML=ui.view==='mine'?mine(me()):team.length||ui.edit==='agent'?lead():`<section style="--c:var(--red)"><h2>No agents yet</h2><div>${editBtn('agent','Add an agent')}</div></section>`;draw();road();if(f)$(f)?.focus()}
 const act={
  out:async()=>{await queue;await db.auth.signOut({scope:'local'});who=null;team=[];prev=null;gate()},
@@ -186,7 +185,10 @@ async function addAgent(){prev=null;const{data,error}=await db.from('members').i
 // Signing in
 const token=()=>/^#join=([0-9a-f]{64})$/.exec(location.hash)?.[1];
 const call=async body=>{try{const x=await fetch('https://mxdsnfdvkeqkdsvqgrwk.supabase.co/functions/v1/join',{method:'POST',headers:{'content-type':'application/json',apikey:'sb_publishable_QEUPlXiDb-F-2LVC-FLELA_DMzv7j8_'},body:JSON.stringify(body)});return await x.json()}catch{return{error:"Can't connect. Check your internet and try again."}}};
-const page=(title,html)=>{$('tabs').innerHTML='';$('who').textContent='';$('title').textContent=title;$('main').innerHTML=`<section class="gate" style="--c:var(--gold)">${html}</section>`};
+// Keep the name and "Goals 2027" on one line: as big as fits, and only very long names wrap.
+const fitTitle=()=>{const t=$('title');t.className='big';t.style.fontSize='72px';t.style.whiteSpace='nowrap';const px=Math.floor(72*Math.min(1,(t.clientWidth-4)/t.scrollWidth));t.style.whiteSpace='';t.style.fontSize=Math.max(28,px)+'px'};
+document.fonts.addEventListener('loadingdone',()=>{if(who&&$('title').className)fitTitle()});
+const page=(title,html)=>{$('tabs').innerHTML='';$('title').className='';$('title').style.fontSize='';$('title').textContent=title;$('main').innerHTML=`<section class="gate" style="--c:var(--gold)">${html}</section>`};
 const say=m=>{const e=$('msg');if(e){e.textContent=m;e.hidden=!m}};
 const pw=(id,l,ac)=>field(id,l,'',`type="password" autocomplete="${ac}" required minlength="8" maxlength="72"`),mail=field('g-e','Email','','type="email" autocomplete="username" required');
 async function gate(){const t=token();
@@ -207,6 +209,6 @@ addEventListener('hashchange',()=>{if(token())gate()});
 // Fresh figures when someone comes back to the app, unless they are in the middle of something
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState!=='visible'||!who||ui.edit||busy)return;try{await load();render()}catch{}});
 (async()=>{if(token())return gate();const{data:{session}}=await db.auth.getSession();session?open():gate()})();
-let w0=$('main').clientWidth;const ro=new ResizeObserver(()=>{const w=$('main').clientWidth;if(w!==w0){w0=w;if(who&&team.length){draw();road()}}});ro.observe($('main'));
+let w0=$('main').clientWidth;const ro=new ResizeObserver(()=>{const w=$('main').clientWidth;if(w!==w0){w0=w;if(who&&$('title').className)fitTitle();if(who&&team.length){draw();road()}}});ro.observe($('main'));
 
 }
