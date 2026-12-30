@@ -5,7 +5,6 @@ const YEAR=2027,M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','
 // From the director's list, 30 Dec 2026. Each award: name, target.
 const AWARDS=[['Personal clubs, by minimum FYC',[['Premier Centurion','$100,000 FYC'],['Premier Superstar Platinum','$80,000 FYC'],['Premier Superstar','$70,000 FYC'],['Premier MDC Platinum','$50,000 FYC'],['Premier MDC Gold','$40,000 FYC'],['Premier MDC','$30,000 FYC'],['Rising Star','$20,000 FYC, new FSCs only, once']]],
 ['MDRT 2027, based on 2026 production',[['MDRT','FYCC $75,800, FYP $227,400, income $131,300'],['COT','FYCC $227,400, FYP $682,200, income $393,900'],['TOT','FYCC $454,800, FYP $1,364,400, income $787,800']]],
-['Designations, by Net Affluent ANP',[['PWD','$600,000 ANP'],['EPWM','$300,000 ANP'],['SPWM','$150,000 ANP'],['PWM','$75,000 ANP']]],
 ['Other',[['Career Benefit','']]]];
 const TARGET=Object.fromEntries(AWARDS.flatMap(([g,l],i)=>l.map(([n,t])=>[n,i===1?t+' ('+g+')':t]))),chosen=n=>n?n+' chosen':'none chosen';
 const PHYS=['Exercise','Walk 8,000 steps','Sleep 7 hours','Cook a healthy meal'],MIND=['No-work evening','10 quiet minutes','Time with family or friends','Write 3 good things'];
