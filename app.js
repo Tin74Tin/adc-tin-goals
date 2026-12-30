@@ -61,7 +61,10 @@ const lk=(a,k,l)=>a.committed?'<span class="note">Locked</span>':editBtn(k,l);
 const shareBtn=(a,k)=>a.committed?` <button class="link" data-do="share" data-k="${k}">${a[k]?'Stop sharing and take it off my race':'Share with my director and add it to my race'}</button>`:'';
 const editBtn=(k,l)=>`<button data-do="edit" data-k="${k}">${l}</button>`;
 
-function salesForm(a){return`<form data-f="sales"><div class="fg">${field('s-last',"Last year's FYC ($)",a.last||'')}${field('s-lastc',"Last year's cases",a.lastCases||'')}</div>
+// Last year's totals come from the loaded monthly figures once all 12 months are in. Until then the agent may type them.
+const lastYear=a=>{const y=a.ly[12];return{f:y?Math.round(y.f):0,c:y?y.c:0,upTo:Math.max(0,...Object.keys(a.ly).map(Number))}};
+function salesForm(a){const y=lastYear(a),note=y.f?`Last year's ${y.c?'figures come':'FYC comes'} from your ${YEAR-1} production.`:`You can leave ${YEAR-1} blank. It fills in by itself once your director's figures for the whole year are loaded.${y.upTo?` Loaded so far: up to ${M[y.upTo-1]}.`:''}`;
+return`<form data-f="sales"><div class="fg">${y.f?`<div><b>Last year's FYC</b><p>${$$(y.f)}</p></div>`:field('s-last',"Last year's FYC ($)",a.last||'')}${y.c?`<div><b>Last year's cases</b><p>${y.c}</p></div>`:field('s-lastc',"Last year's cases",a.lastCases||'')}</div><p class="note">${note}</p>
 <div class="row"><span class="note">Fill in from last year:</span>${[0,10,20].map(g=>`<button type="button" data-do="grow" data-g="${g}">${g?'+'+g+'%':'Same'}</button>`).join('')}</div>
 <div class="fg">${field('s-fyc',YEAR+' FYC goal ($)',a.fyc||'')}${field('s-cases',YEAR+' cases goal',a.cases||'')}${pick('s-award','Award to aim for',AWARDS,a.award)}</div>${end}</form>`}
 function mine(a){const p=pace(a),needF=Math.max(0,a.income-a.other),needC=a.avg?Math.ceil(needF/a.avg):0,d=a.courses.filter(c=>c.done).length,cur=a.log[week(0)]||{p:0,m:0};
@@ -161,12 +164,12 @@ const act={
  give:b=>change(()=>{const a=team.find(x=>x.id===b.dataset.id);a.given={...a.given,[b.dataset.k]:day(new Date())}},'Marked as given'),
  edit:b=>{if(ui.view==='mine'&&me().committed&&LOCKED.includes(b.dataset.k))return;ui.edit=ui.edit===b.dataset.k?null:b.dataset.k;render();if(ui.edit==='prod')fill();document.querySelector('form input,form select')?.focus()},
  cancel:()=>{ui.edit=null;render()},
- grow:b=>{const g=1+b.dataset.g/100,l=num($('s-last').value),c=num($('s-lastc').value);if(!l)return toast("Enter last year's FYC first");$('s-fyc').value=Math.round(l*g/100)*100;if(c)$('s-cases').value=Math.round(c*g)},
+ grow:b=>{const g=1+b.dataset.g/100,y=lastYear(me()),l=y.f||num($('s-last').value),c=y.c||num($('s-lastc').value);if(!l)return toast("Last year's FYC is not in yet. Type it in, or type your goal below.");$('s-fyc').value=Math.round(l*g/100)*100;if(c)$('s-cases').value=Math.round(c*g)},
  tick:b=>{const a=me(),k=b.dataset.k,i=+b.dataset.i,w=week(0);change(()=>{const o=a.log[w]||{p:0,m:0},v=o[k]||0;a.log[w]={...o,[k]:i<v?i:i+1}})},
  drop:b=>me().committed||change(()=>{const a=me();a.courses=a.courses.filter(c=>c.id!==b.dataset.id)},'Course removed'),
  match:()=>me().committed||change(()=>{const a=me();a.fyc=Math.max(0,a.income-a.other);if(a.avg)a.cases=Math.ceil(a.fyc/a.avg)},'Sales goal updated')};
 const save={
- sales:a=>{a.last=num($('s-last').value);a.lastCases=num($('s-lastc').value);a.fyc=num($('s-fyc').value);a.cases=Math.round(num($('s-cases').value));a.award=$('s-award').value},
+ sales:a=>{const y=lastYear(a);a.last=y.f||num($('s-last').value);a.lastCases=y.c||num($('s-lastc').value);a.fyc=num($('s-fyc').value);a.cases=Math.round(num($('s-cases').value));a.award=$('s-award').value},
  course:a=>{a.courses.push({id:crypto.randomUUID(),t:$('c-t').value.trim(),by:$('c-by').value,done:false})},
  income:a=>{a.income=num($('i-inc').value);a.other=num($('i-oth').value);a.avg=num($('i-avg').value);a.shareInc=$('i-sh').checked},
  well:a=>{a.p={t:$('w-own').value.trim()||$('w-p').value,n:+$('w-pn').value};a.m={t:$('w-ownm').value.trim()||$('w-m').value,n:+$('w-mn').value};a.shareWell=$('w-sh').checked},
