@@ -45,6 +45,13 @@ return{id:m.id,name:m.name,joined:!!m.user_id,last:+g.last||0,lastCases:g.last_c
 income:+i.goal||0,other:+i.other||0,avg:+i.avg||0,earned:+i.earned||0,p:{t:h.p_name||PHYS[0],n:h.p_times||3},m:{t:h.m_name||MIND[0],n:h.m_times||1},
 log:Object.fromEntries(all(log,m.id).map(l=>[l.week,{p:l.p,m:l.m}])),courses:all(courses,m.id).map(c=>({id:c.id,t:c.title,by:c.due||'',done:c.done})),now:year(YEAR),old:year(YEAR-1),given:Object.fromEntries(all(given,m.id).map(x=>[x.milestone,x.given_on]))}});
 derive();base=copy(team)}
+// A copy of every row the director may see, for safe keeping. The database leaves out income and habits that are not shared.
+const TABLES={members:['id'],goals:['member_id'],income:['member_id'],habits:['member_id'],habit_log:['member_id','week'],courses:['id'],production:['member_id','year','month'],incentives:['member_id','milestone'],activity_log:['member_id','activity','period'],activity_entries:['id']};
+// Reads page by page, because one request returns at most 1,000 rows
+const rows=async(t,keys)=>{for(let all=[];;){const got=need(await keys.reduce((q,k)=>q.order(k),db.from(t).select()).range(all.length,all.length+499));all=all.concat(got);if(got.length<500)return all}};
+async function backup(){const names=Object.keys(TABLES),got=await Promise.all(names.map(t=>rows(t,TABLES[t])));if(!got[0].length)throw Error('nothing to back up');
+const url=URL.createObjectURL(new Blob([JSON.stringify({app:'ADC Tin Goals',saved:new Date().toISOString(),tables:Object.fromEntries(names.map((t,i)=>[t,got[i]]))},null,1)],{type:'application/json'}));
+const a=document.createElement('a');a.href=url;a.download=`adc-tin-goals-backup-${day(new Date())}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 // Send only what changed since the last save.
 let base=[],queue=Promise.resolve(),busy=0;
 const part={goals:a=>({last:a.last,last_cases:a.lastCases,fyc:a.fyc,cases:a.cases,awards:a.awards,activities:a.acts,other_name:a.oName,other_every:a.oEvery,other_min:a.oMin,share_inc:a.shareInc,share_well:a.shareWell,bike:a.bike,seen:a.seen,committed:a.committed}),income:a=>({goal:a.income,other:a.other,avg:a.avg,earned:a.earned}),habits:a=>({p_name:a.p.t,p_times:a.p.n,m_name:a.m.t,m_times:a.m.n})};
@@ -188,7 +195,8 @@ ${ui.edit==='agent'?`<form data-f="agent">${field('a-n','Name to show','','maxle
 <div><p class="big">${$$(F)} <small>of ${$$(G)} FYC</small></p><p>${pct(F,G)}% of the team goal, from ${n0(C)} cases</p><p class="note">Counts Life RP, Life SP, Health Shield, PA and CS only.</p>${like.length?`<p>${like.length<team.length?`For the ${like.length} agent${like.length>1?'s':''} with last year's figures: `:''}${$$(like.reduce((s,i)=>s+ps[i].f,0))} against ${$$(like.reduce((s,i)=>s+team[i].ly[ps[i].m].f,0))} at the same point last year</p>`:''}</div><div class="bar"><i style="width:${Math.min(100,pct(F,G))}%"></i></div></section>
 ${incentives()}<section style="--c:var(--gold)"><h2>Each agent</h2><div>${team.map((a,i)=>{const p=ps[i],d=a.courses.filter(c=>c.done).length,l=a.log[week(0)]||{};return`<div class="mem"><div><h3>${esc(a.name)}</h3><span class="note">${a.awards.length?'Aiming for '+esc(a.awards.join(', ')):'No award chosen'}</span><br><span class="note">${a.committed?`Goals locked, ${stones(a).filter(x=>x.ok).length} of ${stones(a).length} milestones`:'Goals not committed yet'}</span></div>
 <div style="--c:var(--red)"><p><b>${$$(p.f)}</b> of ${$$(a.fyc)}, ${n0(p.c)} of ${n0(a.cases)} cases</p><div class="bar"><i style="width:${Math.min(100,pct(p.f,a.fyc))}%"></i></div><p class="note">${verdict(a,p)}${p.m?', end of '+M[p.m-1]:''}</p><p class="note">${vsLast(a,p)}</p>${gapNote(a)}${p.m?`<p class="note">${LINES.map((l,i)=>l+' '+$$(a.ytd[p.m].b[SLOT[i]])).join(', ')}</p>`:''}</div>
-${shared(a)}</div>`}).join('')}</div></section>`}
+${shared(a)}</div>`}).join('')}</div></section>
+<section style="--c:var(--ink)"><div class="row sp"><h2>Backup</h2><button data-do="backup">Download backup</button></div><p class="note">Saves a copy of all goals, figures and logs you can see. Income and habits an agent keeps private are left out. Do this about once a month and keep the file somewhere private.</p></section>`}
 
 function draw(){const box=$('chart');if(!box)return;const a=me(),W=box.clientWidth,H=280,L=8,R=20,T=34,B=28;
 const line=o=>[{k:0,f:0},...Object.keys(o).map(Number).sort((x,y)=>x-y).map(k=>({k,f:o[k].f}))],now=line(a.ytd),old=line(a.ly);
@@ -215,6 +223,7 @@ const act={
  copy:async()=>{prev=null;try{await navigator.clipboard.writeText($('lnk').value);toast('Link copied. Send it to that agent only.')}catch{$('lnk').select();toast('Press and hold the link to copy it.')}},
  remove:async b=>{prev=null;const{error}=await db.from('members').update({active:false}).eq('id',b.dataset.id);ui.edit=null;if(error)toast("Couldn't remove them. Please try again.");else{await load();toast('Removed from the team')}render()},
  commit:()=>{const a=me();if(a.committed||missing(a).length)return;change(()=>{a.committed=week(0);a.lockedOn=day(new Date());a.seen=0;ui.edit=null}).then(ok=>{if(!ok)return;prev=null;toast('Goals locked. Your race has started.')});prev=null;scrollTo(0,0)},
+ backup:async b=>{prev=null;b.disabled=true;try{await queue;await backup();toast('Backup saved to your downloads. Keep it private.')}catch(e){console.error(e);toast("Couldn't make the backup. Please try again.")}b.disabled=false},
  share:b=>change(()=>{const a=me();a[b.dataset.k]=!a[b.dataset.k]},'Sharing changed'),
  give:b=>change(()=>{const a=team.find(x=>x.id===b.dataset.id);a.given={...a.given,[b.dataset.k]:day(new Date())}},'Marked as given'),
  edit:b=>{if(ui.view==='mine'&&me().committed&&LOCKED.includes(b.dataset.k))return;ui.edit=ui.edit===b.dataset.k?null:b.dataset.k;render();if(ui.edit==='prod')fill();document.querySelector('form input,form select')?.focus()},
