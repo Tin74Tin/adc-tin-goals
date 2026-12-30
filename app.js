@@ -187,13 +187,13 @@ const page=(title,html)=>{$('tabs').innerHTML='';$('who').textContent='';$('titl
 const say=m=>{const e=$('msg');if(e){e.textContent=m;e.hidden=!m}};
 const pw=(id,l,ac)=>field(id,l,'',`type="password" autocomplete="${ac}" required minlength="8" maxlength="72"`),mail=field('g-e','Email','','type="email" autocomplete="username" required');
 async function gate(){const t=token();
-if(!t)return page('Sign in',`<form data-f="in">${mail}${field('g-p','Password','','type="password" autocomplete="current-password" required')}<p id="msg" role="alert" class="due" hidden></p><button class="go">Sign in</button></form><p class="note">New here, or forgot your password? Ask your director for a sign-in link.</p>`);
+if(!t)return page('Sign in',`<form data-f="in">${mail}${field('g-p','Password','','type="password" autocomplete="current-password" required')}<p id="msg" role="alert" class="due" hidden></p><button class="go">Sign in</button></form><p class="note">First time here? Open the one-time sign-in link you were given to choose your password. No link, or forgot your password? Ask your director for a new one.</p>`);
 page('Welcome','<p>Checking your link...</p>');const r=await call({token:t});
 if(r.error)return page('Welcome',`<p class="due">${esc(r.error)}</p><div><button data-do="tosign">Go to sign in</button></div>`);
 page('Welcome',`<h2>Hi ${esc(r.name)}</h2><p>${r.returning?'Choose a new password for your account.':'Choose the email and password you will sign in with.'}</p><form data-f="join">${mail}${pw('g-p','Password, at least 8 characters','new-password')}${pw('g-p2','Type the password again','new-password')}<p id="msg" role="alert" class="due" hidden></p><button class="go">Save and sign in</button></form>`)}
 act.tosign=()=>{history.replaceState(null,'',location.pathname);gate()};
 const hold=on=>{const b=document.querySelector('.gate .go');if(b)b.disabled=on};
-async function signIn(){say('');hold(true);const{error}=await db.auth.signInWithPassword({email:$('g-e').value.trim(),password:$('g-p').value});if(error){hold(false);return say(error.status===400?'That email or password is not right.':"Can't sign in right now. Please try again.")}open()}
+async function signIn(){say('');hold(true);const{error}=await db.auth.signInWithPassword({email:$('g-e').value.trim(),password:$('g-p').value});if(error){hold(false);return say(error.status===400?'That email or password is not right. First time here? Open your one-time sign-in link to set them up.':"Can't sign in right now. Please try again.")}open()}
 async function join(){if($('g-p').value!==$('g-p2').value)return say('The two passwords are different.');say('');hold(true);const email=$('g-e').value.trim(),password=$('g-p').value,r=await call({token:token(),email,password});if(r.error){hold(false);return say(r.error)}
 history.replaceState(null,'',location.pathname);const{error}=await db.auth.signInWithPassword({email,password});error?gate():open()}
 async function open(){page('Goals '+YEAR,'<p>Loading your goals...</p>');try{const{data:{user}}=await db.auth.getUser();if(!user){await db.auth.signOut({scope:'local'});return gate()}
