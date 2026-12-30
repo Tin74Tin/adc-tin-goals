@@ -303,3 +303,32 @@ begin
   end if;
   return new;
 end $$;
+
+-- "Other": one activity in the agent's own words. At least 3 activities are needed to commit.
+alter table public.goals
+  add column other_name text not null default '' check (char_length(other_name) <= 80),
+  add column other_every text not null default 'week' check (other_every in ('week','month','year')),
+  add column other_min int not null default 1 check (other_min between 1 and 20);
+create or replace function app.guard_goals() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if (select auth.uid()) is null then return new; end if;
+  new.member_id := old.member_id;
+  if old.committed is not null then
+    if (new.last, new.last_cases, new.fyc, new.cases, new.awards, new.activities, new.other_name, new.other_every, new.other_min, new.committed, new.locked_on)
+       is distinct from (old.last, old.last_cases, old.fyc, old.cases, old.awards, old.activities, old.other_name, old.other_every, old.other_min, old.committed, old.locked_on) then
+      raise exception 'These goals are locked and cannot be changed.' using errcode = 'P0001';
+    end if;
+  elsif new.committed is not null then
+    if new.fyc <= 0 or new.cases <= 0 or cardinality(new.activities) < 3
+       or not exists (select 1 from public.courses c where c.member_id = new.member_id)
+       or not exists (select 1 from public.income i where i.member_id = new.member_id and i.goal > 0) then
+      raise exception 'Set every goal before you commit.' using errcode = 'P0001';
+    end if;
+    new.locked_on := app.today();
+    new.committed := date_trunc('week', app.today())::date;
+    new.seen := 0;
+  else
+    new.locked_on := null;
+  end if;
+  return new;
+end $$;

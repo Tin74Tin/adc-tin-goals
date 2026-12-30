@@ -11,7 +11,9 @@ const ACTS=[['tele','Weekly telethon','week',1,1],['ligrun','Initiate at least 1
 ['review','Client reviews: meet at least 4 existing clients a month','month',4],['refer','Referrals: ask for at least 2 a week','week',2],['appt','New appointments: at least 3 client meetings a week','week',3]];
 // Each count belongs to a week (its Monday), a month (its 1st) or the year (1 January).
 const start=(every,back=0)=>{if(every==='week')return week(back);if(every==='year')return YEAR+'-01-01';const d=new Date();return day(new Date(d.getFullYear(),d.getMonth()-back,1,12))};
-const actDone=(a,id,p)=>a.did[id+'|'+p]||0,chosenActs=a=>ACTS.filter(x=>a.acts.includes(x[0]));
+const actDone=(a,id,p)=>a.did[id+'|'+p]||0,MIN_ACTS=3;
+// What this agent chose, their own activity last. Names are made safe to show here, because "other" is typed by the agent.
+const chosenActs=a=>[...ACTS,['other',a.oName,a.oEvery,a.oMin]].filter(x=>a.acts.includes(x[0])).map(([id,n,...x])=>[id,esc(n),...x]);
 const TARGET=Object.fromEntries(AWARDS.flatMap(([g,l],i)=>l.map(([n,t])=>[n,i===1?t+' ('+g+')':t]))),chosen=n=>n?n+' chosen':'none chosen';
 const PHYS=['Exercise','Walk 8,000 steps','Sleep 7 hours','Cook a healthy meal'],MIND=['No-work evening','10 quiet minutes','Time with family or friends','Write 3 good things'];
 const LINES=['Life RP','Life SP','Health Shield','PA','CS'],SLOT=[0,1,2,3,6],tot=v=>v[0]+v[1]+v[2]+v[3]+(v[5]||0)+(v[6]||0);
@@ -34,13 +36,13 @@ async function load(){
 const[mem,goals,income,habits,log,courses,prod,given,did]=(await Promise.all([db.from('members').select('id,name,role,user_id,active').order('created_at'),db.from('goals').select(),db.from('income').select(),db.from('habits').select(),db.from('habit_log').select(),db.from('courses').select().order('created_at'),db.from('production').select().in('year',[YEAR,YEAR-1]),db.from('incentives').select(),db.from('activity_log').select()])).map(need);
 const by=(rows,id)=>rows.find(r=>r.member_id===id)||{},all=(rows,id)=>rows.filter(r=>r.member_id===id);
 team=mem.filter(m=>m.role==='agent'&&m.active).map(m=>{const g=by(goals,m.id),i=by(income,m.id),h=by(habits,m.id),year=y=>Object.fromEntries(all(prod,m.id).filter(p=>p.year===y).map(p=>[p.month,[+p.rp,+p.sp,+p.hs,+p.pa,p.cases,0,+p.cs]]));
-return{id:m.id,name:m.name,joined:!!m.user_id,last:+g.last||0,lastCases:g.last_cases||0,fyc:+g.fyc||0,cases:g.cases||0,awards:g.awards||[],acts:g.activities||[],did:Object.fromEntries(all(did,m.id).map(x=>[x.activity+'|'+x.period,x.n])),shareInc:!!g.share_inc,shareWell:!!g.share_well,committed:g.committed||null,lockedOn:g.locked_on||null,bike:g.bike||'Race car',seen:g.seen||0,
+return{id:m.id,name:m.name,joined:!!m.user_id,last:+g.last||0,lastCases:g.last_cases||0,fyc:+g.fyc||0,cases:g.cases||0,awards:g.awards||[],acts:g.activities||[],oName:g.other_name||'',oEvery:g.other_every||'week',oMin:g.other_min||1,did:Object.fromEntries(all(did,m.id).map(x=>[x.activity+'|'+x.period,x.n])),shareInc:!!g.share_inc,shareWell:!!g.share_well,committed:g.committed||null,lockedOn:g.locked_on||null,bike:g.bike||'Race car',seen:g.seen||0,
 income:+i.goal||0,other:+i.other||0,avg:+i.avg||0,earned:+i.earned||0,p:{t:h.p_name||PHYS[0],n:h.p_times||3},m:{t:h.m_name||MIND[0],n:h.m_times||1},
 log:Object.fromEntries(all(log,m.id).map(l=>[l.week,{p:l.p,m:l.m}])),courses:all(courses,m.id).map(c=>({id:c.id,t:c.title,by:c.due||'',done:c.done})),now:year(YEAR),old:year(YEAR-1),given:Object.fromEntries(all(given,m.id).map(x=>[x.milestone,x.given_on]))}});
 derive();base=copy(team)}
 // Send only what changed since the last save.
 let base=[],queue=Promise.resolve(),busy=0;
-const part={goals:a=>({last:a.last,last_cases:a.lastCases,fyc:a.fyc,cases:a.cases,awards:a.awards,activities:a.acts,share_inc:a.shareInc,share_well:a.shareWell,bike:a.bike,seen:a.seen,committed:a.committed}),income:a=>({goal:a.income,other:a.other,avg:a.avg,earned:a.earned}),habits:a=>({p_name:a.p.t,p_times:a.p.n,m_name:a.m.t,m_times:a.m.n})};
+const part={goals:a=>({last:a.last,last_cases:a.lastCases,fyc:a.fyc,cases:a.cases,awards:a.awards,activities:a.acts,other_name:a.oName,other_every:a.oEvery,other_min:a.oMin,share_inc:a.shareInc,share_well:a.shareWell,bike:a.bike,seen:a.seen,committed:a.committed}),income:a=>({goal:a.income,other:a.other,avg:a.avg,earned:a.earned}),habits:a=>({p_name:a.p.t,p_times:a.p.n,m_name:a.m.t,m_times:a.m.n})};
 async function send(was,now){for(const a of now){const o=was.find(x=>x.id===a.id);if(!o)continue;const id=a.id;
 for(const c of a.courses){const k=o.courses.find(x=>x.id===c.id);if(!k)need(await db.from('courses').insert({id:c.id,member_id:id,title:c.t,due:c.by||null,done:c.done}));else if(!same(k,c))need(await db.from('courses').update({done:c.done}).eq('id',c.id))}
 for(const c of o.courses)if(!a.courses.some(x=>x.id===c.id))need(await db.from('courses').delete().eq('id',c.id));
@@ -62,7 +64,7 @@ const habitWeeks=a=>Object.entries(a.log).filter(([w,v])=>w>=a.committed&&(v.p||
 const NAMES={c1:'First course finished',q2:'50% of the FYC goal',q3:'75% of the FYC goal',inc:'Income goal reached',ca:'All courses finished',q4:'Full FYC goal reached',all:'Every milestone completed'};
 const stones=a=>{const f=pace(a).f,d=a.courses.filter(c=>c.done).length,n=a.courses.length,q=(id,x)=>[id,f>=a.fyc*x,`${$$(f)} of ${$$(a.fyc*x)}`,f/(a.fyc*x)];
 return[...(n>1?[['c1',d>0,`${Math.min(1,d)} of 1`,d]]:[]),q('q2',.5),q('q3',.75),['ca',d>=n,`${d} of ${n}`,d/n],...(a.shareInc||a.given?.inc?[['inc',a.income>0&&(a.earned||0)>=a.income,`${$$(a.earned||0)} of ${$$(a.income)}`,(a.earned||0)/(a.income||1)]]:[]),q('q4',1)].map(([id,ok,prog,near])=>({id,prog,near,given:a.given?.[id],ok:ok||!!a.given?.[id]}))};
-const missing=a=>[[a.fyc,'an FYC goal'],[a.cases,'a cases goal'],[a.courses.length,'at least one course'],[a.acts.length,'at least one activity'],[a.income,'an income goal']].filter(x=>!x[0]).map(x=>x[1]);
+const missing=a=>[[a.fyc,'an FYC goal'],[a.cases,'a cases goal'],[a.courses.length,'at least one course'],[a.acts.length>=MIN_ACTS,`at least ${MIN_ACTS} activities`],[a.income,'an income goal']].filter(x=>!x[0]).map(x=>x[1]);
 const owed=a=>{if(!a.committed)return[];const s=stones(a),o=s.filter(x=>x.ok&&!x.given).map(x=>x.id);if(s.every(x=>x.ok)&&!a.given?.all)o.push('all');return o};
 const vsLast=(a,p)=>{const l=a.ly[p.m];if(!l)return'';const g=p.f-l.f;return g?`${$$(Math.abs(g))} ${g>0?'more':'less'} than the same time last year`:'Same as this time last year'};
 const field=(id,l,v,x='')=>`<label for="${id}">${l}<input id="${id}" value="${esc(v)}" ${x||'inputmode="decimal"'}></label>`;
@@ -84,8 +86,10 @@ const activity=([id,name,every,min,max=99],a)=>{const v=actDone(a,id,start(every
 return`<div><h3>${name}</h3><div class="row ticks" style="margin:10px 0 6px">${Array.from({length:n},(_,i)=>`<button data-do="did" data-id="${id}" data-i="${i}" aria-pressed="${i<v}" aria-label="${name}, number ${i+1} ${now}">${i<v?'✓':i+1}</button>`).join('')}</div>
 <p>${v>=min?`<b>Goal reached ${now}</b>${max>1?`, ${v} done`:''}`:`<b>${v} of ${min}</b> done ${now}`}</p>${every==='year'?'':`<div class="weeks" style="margin-top:14px" role="img" aria-label="Last 8 ${every}s">${[7,6,5,4,3,2,1,0].map(w=>{const x=actDone(a,id,start(every,w));return`<i class="${x>=min?'y':x?'h':''}" title="${every==='week'?'Week of '+nice(week(w)):M[+start(every,w).slice(5,7)-1]}: ${x} of ${min}"></i>`}).join('')}</div><div class="weeks note" aria-hidden="true"><span>7 ${every}s ago</span><span>This ${every}</span></div>`}</div>`};
 const activities=a=>`<section style="--c:var(--red)"><div class="row sp"><h2>Activity</h2>${lk(a,'activity',a.acts.length?'Change activities':'Choose activities')}</div>
-${ui.edit==='activity'?`<form data-f="activity"><p>Tick the activities you will commit to in ${YEAR}.</p>${ACTS.map(([id,n])=>`<label class="chk"><input type="checkbox" name="act" id="act-${id}" value="${id}"${a.acts.includes(id)?' checked':''}><span>${n}</span></label>`).join('')}${end}</form>`:''}
-${a.acts.length?`<p class="note">Tap a circle each time you do one. Tap it again to undo. Weekly circles clear every Monday, monthly ones on the 1st. Your director can see these.</p><div class="two">${chosenActs(a).map(x=>activity(x,a)).join('')}</div>`:ui.edit==='activity'?'':'<p>Choose the activities you will commit to this year.</p>'}</section>`;
+${ui.edit==='activity'?`<form data-f="activity"><p>Tick at least ${MIN_ACTS} activities you will commit to in ${YEAR}.</p>${ACTS.map(([id,n])=>`<label class="chk"><input type="checkbox" name="act" id="act-${id}" value="${id}"${a.acts.includes(id)?' checked':''}><span>${n}</span></label>`).join('')}<label class="chk"><input type="checkbox" name="act" id="act-other" value="other"${a.acts.includes('other')?' checked':''}><span>Other, in your own words</span></label>
+<div id="act-own"${a.acts.includes('other')?'':' hidden'}>${field('o-n','Your activity',a.oName,'maxlength="80"')}<div class="fg" style="margin-top:12px">${pick('o-m','At least how many times',Array.from({length:20},(_,i)=>String(i+1)),String(a.oMin))}<label for="o-e">How often<select id="o-e">${[['week','Every week'],['month','Every month'],['year','In the year']].map(([v,l])=>`<option value="${v}"${v===a.oEvery?' selected':''}>${l}</option>`).join('')}</select></label></div></div>
+<p id="act-msg" class="due" role="alert" hidden></p>${end}</form>`:''}
+${a.acts.length?`<p class="note">Tap a circle each time you do one. Tap it again to undo. Weekly circles clear every Monday, monthly ones on the 1st. Your director can see these.</p><div class="two">${chosenActs(a).map(x=>activity(x,a)).join('')}</div>`:ui.edit==='activity'?'':'<p>Choose at least ${MIN_ACTS} activities you will commit to this year.</p>'}</section>`;
 function mine(a){const p=pace(a),needF=Math.max(0,a.income-a.other),needC=a.avg?Math.ceil(needF/a.avg):0,d=a.courses.filter(c=>c.done).length,cur=a.log[week(0)]||{p:0,m:0};
 const habit=(k,l)=>{const h=a[k],v=cur[k]||0;return`<div><p class="note">My ${l.toLowerCase()} goal</p><h3 style="font-size:19px;font-weight:800">${esc(h.t)}, ${times(h.n)} a week</h3>${ABOUT[h.t]?`<p class="note">${ABOUT[h.t]}</p>`:''}<div class="row ticks" style="margin:10px 0 6px">${Array.from({length:h.n},(_,i)=>`<button data-do="tick" data-k="${k}" data-i="${i}" aria-pressed="${i<v}" aria-label="${esc(h.t)}, time ${i+1} this week">${i<v?'✓':i+1}</button>`).join('')}</div>
 <p style="margin-bottom:14px">${v>=h.n?'<b>Goal reached this week</b>':`<b>${v} of ${h.n}</b> done this week`}</p>
@@ -193,13 +197,13 @@ const act={
  edit:b=>{if(ui.view==='mine'&&me().committed&&LOCKED.includes(b.dataset.k))return;ui.edit=ui.edit===b.dataset.k?null:b.dataset.k;render();if(ui.edit==='prod')fill();document.querySelector('form input,form select')?.focus()},
  cancel:()=>{ui.edit=null;render()},
  grow:b=>{const g=1+b.dataset.g/100,y=lastYear(me()),l=y.f||num($('s-last').value),c=y.c||num($('s-lastc').value);if(!l)return toast("Last year's FYC is not in yet. Type it in, or type your goal below.");$('s-fyc').value=Math.round(l*g/100)*100;if(c)$('s-cases').value=Math.round(c*g)},
- did:b=>{const a=me(),[id,,every]=ACTS.find(x=>x[0]===b.dataset.id),k=id+'|'+start(every),v=a.did[k]||0,i=+b.dataset.i;change(()=>{a.did[k]=i<v?i:i+1})},
+ did:b=>{const a=me(),[id,,every]=chosenActs(a).find(x=>x[0]===b.dataset.id),k=id+'|'+start(every),v=a.did[k]||0,i=+b.dataset.i;change(()=>{a.did[k]=i<v?i:i+1})},
  tick:b=>{const a=me(),k=b.dataset.k,i=+b.dataset.i,w=week(0);change(()=>{const o=a.log[w]||{p:0,m:0},v=o[k]||0;a.log[w]={...o,[k]:i<v?i:i+1}})},
  drop:b=>me().committed||change(()=>{const a=me();a.courses=a.courses.filter(c=>c.id!==b.dataset.id)},'Course removed'),
  match:()=>me().committed||change(()=>{const a=me();a.fyc=Math.max(0,a.income-a.other);if(a.avg)a.cases=Math.ceil(a.fyc/a.avg)},'Sales goal updated')};
 const save={
  sales:a=>{const y=lastYear(a);a.last=y.f||num($('s-last').value);a.lastCases=y.c||num($('s-lastc').value);a.fyc=num($('s-fyc').value);a.cases=Math.round(num($('s-cases').value));a.awards=[...document.querySelectorAll('[name=aw]:checked')].map(x=>x.value)},
- activity:a=>{a.acts=[...document.querySelectorAll('[name=act]:checked')].map(x=>x.value)},
+ activity:a=>{a.acts=ticked();if(a.acts.includes('other')){a.oName=$('o-n').value.trim();a.oEvery=$('o-e').value;a.oMin=+$('o-m').value}},
  course:a=>{a.courses.push({id:crypto.randomUUID(),t:$('c-t').value.trim(),by:$('c-by').value,done:false})},
  income:a=>{a.income=num($('i-inc').value);a.other=num($('i-oth').value);a.avg=num($('i-avg').value);a.shareInc=$('i-sh').checked},
  well:a=>{a.p={t:$('w-own').value.trim()||$('w-p').value,n:+$('w-pn').value};a.m={t:$('w-ownm').value.trim()||$('w-m').value,n:+$('w-mn').value};a.shareWell=$('w-sh').checked},
@@ -210,7 +214,9 @@ const fill=()=>{const[t,o,k]=slot(),v=t[o][k];SLOT.forEach((j,i)=>$('p-'+i).valu
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-do]');if(b)act[b.dataset.do](b)});
 document.addEventListener('change',e=>{const t=e.target;if(t.id==='bike'){me().bike=t.value;store();road()}if(t.id==='agent'){ui.id=t.value;ui.edit=null;render()}if(['p-a','p-y','p-m'].includes(t.id))fill();if(t.dataset.do==='rshare')change(()=>{me()[t.dataset.k]=t.checked});if(t.dataset.do==='course')change(()=>{me().courses.find(c=>c.id===t.dataset.id).done=t.checked})});
 document.addEventListener('toggle',e=>{const t=e.target;if(t.id==='miles')ui.miles=t.open;if(t.className==='goals')ui.g={...ui.g,[t.dataset.id]:t.open}},true);
-document.addEventListener('submit',e=>{e.preventDefault();const k=e.target.dataset.f;if(LOCKED.includes(k)&&me().committed)return;for(const i of['c-t','a-n'])if($(i)&&!$(i).value.trim())return toast('Please type a name first');if(k==='in')return signIn();if(k==='join')return join();if(k==='agent')return addAgent();change(()=>{save[k](me());ui.edit=null},'Saved')});
+const ticked=()=>[...document.querySelectorAll('[name=act]:checked')].map(x=>x.value);
+const actProblem=()=>{const t=ticked();return t.includes('other')&&!$('o-n').value.trim()?'Type your own activity, or untick Other.':t.length<MIN_ACTS?`Choose at least ${MIN_ACTS} activities. You have ${t.length}.`:''};
+document.addEventListener('submit',e=>{e.preventDefault();const k=e.target.dataset.f;if(LOCKED.includes(k)&&me().committed)return;for(const i of['c-t','a-n'])if($(i)&&!$(i).value.trim())return toast('Please type a name first');if(k==='in')return signIn();if(k==='join')return join();if(k==='agent')return addAgent();if(k==='activity'){const m=actProblem();if(m){$('act-msg').textContent=m;$('act-msg').hidden=false;return}}change(()=>{save[k](me());ui.edit=null},'Saved')});
 $('undo').onclick=()=>{if(prev){team=JSON.parse(prev);prev=null;derive();store();render()}$('toast').hidden=true};
 async function addAgent(){prev=null;const{data,error}=await db.from('members').insert({name:$('a-n').value.trim()}).select('id').single();if(error)return toast("Couldn't add them. Please try again.");ui.edit=null;await load();render();toast('Agent added. Next, get their sign-in link.');document.querySelector(`[data-do=invite][data-id="${data.id}"]`)?.scrollIntoView({block:'center'})}
 // Signing in
@@ -236,7 +242,7 @@ async function open(){page('Goals '+YEAR,'<p>Loading your goals...</p>');try{con
 who=need(await db.from('members').select('id,name,role').eq('user_id',user.id).maybeSingle());if(!who){await db.auth.signOut({scope:'local'});page('Sign in','<p class="due">This sign-in is not on the team any more. Please ask your director.</p>');return}
 await load();ui={view:who.role==='director'?'lead':'mine',id:who.id,edit:null,g:{}};render()}catch(e){console.error(e);page('Goals '+YEAR,"<p class=\"due\">Can't load your goals. Check your internet.</p><div><button data-do=\"retry\">Try again</button></div>")}}
 act.retry=()=>open();
-addEventListener('change',e=>{if(e.target.name==='aw')$('aw-n').textContent=chosen(document.querySelectorAll('[name=aw]:checked').length)});
+addEventListener('change',e=>{if(e.target.name==='act'){$('act-own').hidden=!$('act-other').checked;if(e.target.id==='act-other'&&e.target.checked)$('o-n').focus()}if($('act-msg')&&!$('act-msg').hidden){const m=actProblem();$('act-msg').textContent=m;$('act-msg').hidden=!m}if(e.target.name==='aw')$('aw-n').textContent=chosen(document.querySelectorAll('[name=aw]:checked').length)});
 addEventListener('hashchange',()=>{if(token())gate()});
 // Fresh figures when someone comes back to the app, unless they are in the middle of something
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState!=='visible'||!who||ui.edit||busy)return;try{await load();render()}catch{}});
