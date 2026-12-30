@@ -1,0 +1,258 @@
+-- Goal app: tables, who may see what, and the lock on committed goals.
+create schema if not exists app;
+revoke all on schema app from public;
+
+create table public.members (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(btrim(name)) between 1 and 60),
+  role text not null default 'agent' check (role in ('agent','director')),
+  active boolean not null default true,
+  user_id uuid unique references auth.users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+-- One-time sign-in links. Only a hash is kept. No API access at all.
+create table app.invites (
+  token_hash text primary key,
+  member_id uuid not null unique references public.members(id) on delete cascade,
+  expires_at timestamptz not null
+);
+create table public.goals (
+  member_id uuid primary key references public.members(id) on delete cascade,
+  last numeric(12,2) not null default 0 check (last >= 0),
+  last_cases int not null default 0 check (last_cases >= 0),
+  fyc numeric(12,2) not null default 0 check (fyc >= 0),
+  cases int not null default 0 check (cases >= 0),
+  award text not null default 'None' check (char_length(award) <= 60),
+  share_inc boolean not null default false,
+  share_well boolean not null default false,
+  committed date,
+  locked_on date,
+  bike text not null default 'Race car' check (char_length(bike) <= 30),
+  seen int not null default 0
+);
+create table public.income (
+  member_id uuid primary key references public.members(id) on delete cascade,
+  goal numeric(12,2) not null default 0 check (goal >= 0),
+  other numeric(12,2) not null default 0 check (other >= 0),
+  avg numeric(12,2) not null default 0 check (avg >= 0),
+  earned numeric(12,2) not null default 0 check (earned >= 0)
+);
+create table public.habits (
+  member_id uuid primary key references public.members(id) on delete cascade,
+  p_name text not null default 'Exercise' check (char_length(btrim(p_name)) between 1 and 40),
+  p_times int not null default 3 check (p_times between 1 and 7),
+  m_name text not null default 'No-work evening' check (char_length(btrim(m_name)) between 1 and 40),
+  m_times int not null default 1 check (m_times between 1 and 7)
+);
+create table public.habit_log (
+  member_id uuid not null references public.members(id) on delete cascade,
+  week date not null check (extract(isodow from week) = 1),
+  p int not null default 0 check (p between 0 and 7),
+  m int not null default 0 check (m between 0 and 7),
+  primary key (member_id, week)
+);
+create table public.courses (
+  id uuid primary key default gen_random_uuid(),
+  member_id uuid not null references public.members(id) on delete cascade,
+  title text not null check (char_length(btrim(title)) between 1 and 80),
+  due date,
+  done boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index courses_member on public.courses(member_id);
+create table public.production (
+  member_id uuid not null references public.members(id) on delete cascade,
+  year int not null check (year between 2020 and 2100),
+  month int not null check (month between 1 and 12),
+  rp numeric(12,2) not null default 0,
+  sp numeric(12,2) not null default 0,
+  hs numeric(12,2) not null default 0,
+  pa numeric(12,2) not null default 0,
+  cs numeric(12,2) not null default 0,
+  cases int not null default 0,
+  primary key (member_id, year, month)
+);
+create table public.incentives (
+  member_id uuid not null references public.members(id) on delete cascade,
+  milestone text not null check (milestone in ('c1','q2','h','q3','ca','inc','q4','all')),
+  given_on date not null default current_date,
+  primary key (member_id, milestone)
+);
+
+-- Who is asking. These run with the owner's rights so that rules can look at members safely.
+create function app.me() returns uuid language sql stable security definer set search_path = '' as
+$$ select id from public.members where user_id = (select auth.uid()) and active $$;
+create function app.is_director() returns boolean language sql stable security definer set search_path = '' as
+$$ select exists (select 1 from public.members where user_id = (select auth.uid()) and active and role = 'director') $$;
+create function app.shares(m uuid, what text) returns boolean language sql stable security definer set search_path = '' as
+$$ select coalesce((select case what when 'income' then share_inc else share_well end from public.goals where member_id = m), false) $$;
+create function app.locked(m uuid) returns boolean language sql stable security definer set search_path = '' as
+$$ select coalesce((select committed is not null from public.goals where member_id = m), false) $$;
+create function app.today() returns date language sql stable set search_path = '' as
+$$ select (now() at time zone 'Asia/Singapore')::date $$;
+
+-- A new agent starts with empty goals.
+create function app.new_member() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.role = 'agent' then
+    insert into public.goals(member_id) values (new.id);
+    insert into public.income(member_id) values (new.id);
+    insert into public.habits(member_id) values (new.id);
+  end if;
+  return new;
+end $$;
+create trigger new_member after insert on public.members for each row execute function app.new_member();
+
+-- Committed goals can't be changed by anyone signed in, the director included.
+create function app.guard_goals() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if (select auth.uid()) is null then return new; end if;
+  new.member_id := old.member_id;
+  if old.committed is not null then
+    if (new.last, new.last_cases, new.fyc, new.cases, new.award, new.committed, new.locked_on)
+       is distinct from (old.last, old.last_cases, old.fyc, old.cases, old.award, old.committed, old.locked_on) then
+      raise exception 'These goals are locked and cannot be changed.' using errcode = 'P0001';
+    end if;
+  elsif new.committed is not null then
+    if new.fyc <= 0 or new.cases <= 0
+       or not exists (select 1 from public.courses c where c.member_id = new.member_id)
+       or not exists (select 1 from public.income i where i.member_id = new.member_id and i.goal > 0) then
+      raise exception 'Set every goal before you commit.' using errcode = 'P0001';
+    end if;
+    new.locked_on := app.today();
+    new.committed := date_trunc('week', app.today())::date;
+    new.seen := 0;
+  else
+    new.locked_on := null;
+  end if;
+  return new;
+end $$;
+create trigger guard_goals before update on public.goals for each row execute function app.guard_goals();
+
+create function app.guard_income() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if (select auth.uid()) is null then return new; end if;
+  new.member_id := old.member_id;
+  if app.locked(old.member_id) and (new.goal, new.other, new.avg) is distinct from (old.goal, old.other, old.avg) then
+    raise exception 'These goals are locked and cannot be changed.' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+create trigger guard_income before update on public.income for each row execute function app.guard_income();
+
+create function app.guard_habits() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if (select auth.uid()) is null then return new; end if;
+  new.member_id := old.member_id;
+  if app.locked(old.member_id) and new is distinct from old then
+    raise exception 'These goals are locked and cannot be changed.' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+create trigger guard_habits before update on public.habits for each row execute function app.guard_habits();
+
+create function app.guard_courses() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if (select auth.uid()) is null then return coalesce(new, old); end if;
+  if app.locked(coalesce(old.member_id, new.member_id)) then
+    if tg_op <> 'UPDATE' or (new.id, new.member_id, new.title, new.due, new.created_at)
+       is distinct from (old.id, old.member_id, old.title, old.due, old.created_at) then
+      raise exception 'These goals are locked and cannot be changed.' using errcode = 'P0001';
+    end if;
+  end if;
+  return coalesce(new, old);
+end $$;
+create trigger guard_courses before insert or update or delete on public.courses for each row execute function app.guard_courses();
+
+-- Rules on every table: nothing is visible unless a rule below allows it.
+alter table public.members enable row level security;
+alter table public.goals enable row level security;
+alter table public.income enable row level security;
+alter table public.habits enable row level security;
+alter table public.habit_log enable row level security;
+alter table public.courses enable row level security;
+alter table public.production enable row level security;
+alter table public.incentives enable row level security;
+alter table app.invites enable row level security;
+
+create policy read on public.members for select to authenticated using (id = (select app.me()) or (select app.is_director()));
+create policy add on public.members for insert to authenticated with check ((select app.is_director()) and role = 'agent' and user_id is null);
+create policy edit on public.members for update to authenticated using ((select app.is_director()) and role = 'agent') with check (role = 'agent');
+
+create policy read on public.goals for select to authenticated using (member_id = (select app.me()) or (select app.is_director()));
+create policy edit on public.goals for update to authenticated using (member_id = (select app.me())) with check (member_id = (select app.me()));
+
+create policy read on public.income for select to authenticated using (member_id = (select app.me()) or ((select app.is_director()) and app.shares(member_id, 'income')));
+create policy edit on public.income for update to authenticated using (member_id = (select app.me())) with check (member_id = (select app.me()));
+
+create policy read on public.habits for select to authenticated using (member_id = (select app.me()) or ((select app.is_director()) and app.shares(member_id, 'habits')));
+create policy edit on public.habits for update to authenticated using (member_id = (select app.me())) with check (member_id = (select app.me()));
+
+create policy read on public.habit_log for select to authenticated using (member_id = (select app.me()) or ((select app.is_director()) and app.shares(member_id, 'habits')));
+create policy add on public.habit_log for insert to authenticated with check (member_id = (select app.me()) and week between app.today() - 13 and app.today());
+create policy edit on public.habit_log for update to authenticated using (member_id = (select app.me()) and week between app.today() - 13 and app.today()) with check (member_id = (select app.me()) and week between app.today() - 13 and app.today());
+
+create policy read on public.courses for select to authenticated using (member_id = (select app.me()) or (select app.is_director()));
+create policy add on public.courses for insert to authenticated with check (member_id = (select app.me()));
+create policy edit on public.courses for update to authenticated using (member_id = (select app.me())) with check (member_id = (select app.me()));
+create policy remove on public.courses for delete to authenticated using (member_id = (select app.me()));
+
+create policy read on public.production for select to authenticated using (member_id = (select app.me()) or (select app.is_director()));
+create policy add on public.production for insert to authenticated with check ((select app.is_director()));
+create policy edit on public.production for update to authenticated using ((select app.is_director())) with check ((select app.is_director()));
+create policy remove on public.production for delete to authenticated using ((select app.is_director()));
+
+create policy read on public.incentives for select to authenticated using (member_id = (select app.me()) or (select app.is_director()));
+create policy add on public.incentives for insert to authenticated with check ((select app.is_director()));
+create policy remove on public.incentives for delete to authenticated using ((select app.is_director()));
+
+-- Only signed-in people may reach the tables, and only for what the app does.
+revoke all on all tables in schema public from anon, authenticated;
+grant usage on schema public to authenticated, service_role;
+grant select on public.members, public.goals, public.income, public.habits, public.habit_log, public.courses, public.production, public.incentives to authenticated;
+grant insert (name) on public.members to authenticated;
+grant update (name, active) on public.members to authenticated;
+grant update on public.goals, public.income, public.habits to authenticated;
+grant insert, update on public.habit_log to authenticated;
+grant insert, update, delete on public.courses, public.production to authenticated;
+grant insert, delete on public.incentives to authenticated;
+grant all on all tables in schema public to service_role;
+grant usage on schema app to authenticated;
+revoke all on all functions in schema app from public;
+grant execute on function app.me(), app.is_director(), app.shares(uuid, text), app.today() to authenticated;
+
+-- The director makes a one-time link for an agent. It works once, for 7 days.
+create function app.make_invite(m uuid) returns text language plpgsql security definer set search_path = '' as $$
+declare t text := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
+begin
+  insert into app.invites values (encode(sha256(convert_to(t, 'UTF8')), 'hex'), m, now() + interval '7 days')
+  on conflict (member_id) do update set token_hash = excluded.token_hash, expires_at = excluded.expires_at;
+  return t;
+end $$;
+revoke all on function app.make_invite(uuid) from public;
+create function public.create_invite(m uuid) returns text language plpgsql security definer set search_path = '' as $$
+begin
+  if not app.is_director() or not exists (select 1 from public.members where id = m and role = 'agent' and active) then
+    raise exception 'Only the director can do this.' using errcode = '42501';
+  end if;
+  return app.make_invite(m);
+end $$;
+revoke all on function public.create_invite(uuid) from public, anon;
+grant execute on function public.create_invite(uuid) to authenticated;
+
+-- Used only by the join function on the server.
+create function public.invite_member(t text) returns table (member_id uuid, user_id uuid, name text) language sql stable security definer set search_path = '' as $$
+  select m.id, m.user_id, m.name from app.invites i join public.members m on m.id = i.member_id
+  where i.token_hash = encode(sha256(convert_to(t, 'UTF8')), 'hex') and i.expires_at > now() and m.active $$;
+create function public.use_invite(t text, u uuid) returns boolean language plpgsql security definer set search_path = '' as $$
+declare m uuid;
+begin
+  delete from app.invites where token_hash = encode(sha256(convert_to(t, 'UTF8')), 'hex') and expires_at > now() returning member_id into m;
+  if m is null then return false; end if;
+  update public.members set user_id = u where id = m;
+  -- a new password ends every earlier sign-in
+  delete from auth.sessions where user_id = u;
+  return true;
+end $$;
+revoke all on function public.invite_member(text), public.use_invite(text, uuid) from public, anon, authenticated;
+grant execute on function public.invite_member(text), public.use_invite(text, uuid) to service_role;

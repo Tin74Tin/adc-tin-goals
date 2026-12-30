@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>ADC-TIN Goals</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; manifest-src 'self'; connect-src https://mxdsnfdvkeqkdsvqgrwk.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#d31145">
+<meta name="apple-mobile-web-app-title" content="ADC-TIN Goals">
+<link rel="apple-touch-icon" href="icons/adc-tin-full-180.png"><link rel="icon" type="image/png" sizes="192x192" href="icons/adc-tin-ball-192.png"><link rel="manifest" href="icons/manifest.webmanifest">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#171513);--ink:light-dark(#242322,#f5f1e8);--mute:light-dark(#625c50,#b8b0a0);--rule:light-dark(#e3ddd0,#3d3832);--field:light-dark(#fff,#221f1c);
+--red:light-dark(#d31145,#e5325f);--gold:light-dark(#b08c34,#ba9844);--bronze:light-dark(#7a6320,#a89255);--stone:light-dark(#3a3734,#d8d0be);--brand:#d31145;--btn:light-dark(#242322,#f5f1e8);--btnink:light-dark(#fff,#171513)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1080px;margin:auto;padding:16px max(5vw,16px) 64px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(32px,6vw,44px);line-height:1.05;font-weight:800}h2{font-size:22px;font-weight:800;line-height:1.2}h3{font-size:16px;font-weight:600}
+.note{font-size:14px;color:var(--mute)}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.sp{justify-content:space-between}
+button,select,input{font:inherit;font-size:16px;color:inherit;min-height:44px;border-radius:10px;border:1.5px solid var(--rule);background:var(--field);padding:8px 14px}
+button{cursor:pointer;font-weight:600}button.go{background:var(--brand);color:#fff;border-color:var(--brand)}button.link{border:0;background:none;padding:8px 4px;text-decoration:underline;text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.tabs button[aria-pressed=true]{background:var(--btn);color:var(--btnink);border-color:var(--btn)}
+header{padding:0 0 22px;display:grid;gap:14px}
+#logo{display:block;height:112px;width:auto;background:#fff;border-radius:12px}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) #logo{padding:8px}}:root[data-theme=dark] #logo{padding:8px}
+@media(max-width:480px){#logo{height:92px}.tabs{gap:6px}.tabs button{padding:8px 10px;font-size:15px}}.brand{background:var(--brand);color:#fff;box-shadow:0 0 0 100vmax var(--brand);clip-path:inset(0 -100vmax);padding:16px 0}.brand select{border-color:#fff;background:#fff;color:#242322}.brand :focus-visible{outline-color:#fff}
+section{border-top:8px solid var(--c);padding:18px 0 34px;display:grid;gap:14px;align-content:start}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:24px 40px}
+.big{font-size:clamp(34px,7vw,52px);font-weight:800;line-height:1.05}.big small{font-size:17px;font-weight:600;color:var(--mute)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px}.facts b{display:block;font-size:22px;font-weight:800}
+.bar{height:12px;border-radius:6px;background:var(--rule);overflow:hidden}.bar i{display:block;height:100%;background:var(--c)}
+#chart{position:relative}#chart svg{display:block;width:100%;height:270px}svg text{fill:var(--mute);font-size:13px}svg .k{fill:var(--ink);font-weight:800}
+.prod>div{display:grid;grid-template-columns:110px minmax(0,1fr) 190px;gap:4px 16px;align-items:center;padding:9px 0;border-bottom:1px solid var(--rule)}.prod i{display:block;height:8px;border-radius:0 4px 4px 0;margin:2px 0}@media(max-width:560px){.prod>div{grid-template-columns:minmax(0,1fr) auto}.prod>div>div{grid-row:2;grid-column:1/-1}}.scroll{overflow-x:auto}.scroll table{max-width:none}.scroll th,.scroll td{white-space:nowrap}.mile{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--rule)}.mile svg{width:26px;height:26px}#road svg{display:block;width:100%}#road text{font-weight:800}.race{padding-bottom:22px;gap:8px}.race>.row{flex-wrap:nowrap}.race select{min-height:44px;padding:6px 8px;flex:0 1 auto}.race summary{padding-top:8px}.due{border:2px solid var(--gold);border-radius:12px;padding:8px 12px}.goals{grid-column:1/-1}.goals .two{gap:18px 40px;padding:6px 0 10px}.dots{display:flex;gap:6px;margin:6px 0}.dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--gold)}.dots .y{background:var(--gold)}.key{gap:6px 20px;font-size:14px}.key i{display:inline-block;width:22px;height:6px;border-radius:3px;margin-right:8px;vertical-align:middle}#tip{position:absolute;top:0;pointer-events:none;background:var(--btn);color:var(--btnink);border-radius:8px;padding:6px 10px;font-size:14px;white-space:nowrap}
+form{display:grid;gap:12px;padding:16px;border:1.5px solid var(--rule);border-radius:14px}label{display:grid;gap:4px;font-weight:600;font-size:15px}label input,label select{width:100%;font-weight:400}
+.fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;align-items:end}
+label.chk{display:flex;gap:10px;align-items:center;min-height:44px}input[type=checkbox]{width:24px;min-height:24px;height:24px;flex:none;accent-color:var(--gold)}label.chk input{width:24px}
+.course{display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--rule);padding:6px 0}.course label{flex:1;font-weight:600}.done span{text-decoration:line-through;color:var(--mute)}
+.ticks button{width:44px;padding:0;border-radius:50%;border-width:3px;border-color:var(--c)}.ticks button[aria-pressed=true]{background:var(--c);color:light-dark(#fff,#0e1116)}
+.weeks{margin-bottom:6px;display:flex;gap:6px;align-items:end}.weeks i{flex:1;max-width:34px;height:10px;border-radius:5px;background:var(--rule)}.weeks i.y{background:var(--c)}.weeks i.h{background:linear-gradient(90deg,var(--c) 50%,var(--rule) 50%)}
+.mem{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr);gap:8px 24px;padding:16px 0;border-bottom:1px solid var(--rule);align-items:center}
+@media(max-width:640px){.mem{grid-template-columns:minmax(0,1fr)}}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--btn);color:var(--btnink);border-radius:12px;padding:8px 16px;display:flex;gap:12px;align-items:center;max-width:92vw}#toast[hidden]{display:none}#toast button{background:none;border:0;color:inherit;text-decoration:underline}
+details table{border-collapse:collapse;width:100%;max-width:460px}td,th{text-align:right;padding:5px 8px;border-bottom:1px solid var(--rule);font-variant-numeric:tabular-nums}td:first-child,th:first-child{text-align:left}summary{cursor:pointer;min-height:44px;padding-top:10px;font-weight:600}
+
+.gate{max-width:460px}.gate button:disabled{opacity:.6}#who{font-weight:600}
+</style></head><body>
+<div class="wrap">
+<header>
+<div class="row sp"><img id="logo" src="logo.png" alt="ADC-TIN, success, our choice" width="86" height="112"><div class="row tabs" id="tabs"></div></div>
+<div class="brand row sp"><h1 id="title">Goals</h1><div id="who"></div></div>
+</header>
+<main id="main"></main>
+</div>
+<div id="toast" role="status" hidden><span></span><button id="undo">Undo</button></div>
+<script src="supabase.js"></script><script src="app.js"></script></body></html>
