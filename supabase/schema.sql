@@ -75,6 +75,7 @@ create table public.production (
 );
 create table public.incentives (
   member_id uuid not null references public.members(id) on delete cascade,
+  -- 'h' is "All activities done for the year"
   milestone text not null check (milestone in ('c1','q2','h','q3','ca','inc','q4','all')),
   given_on date not null default current_date,
   primary key (member_id, milestone)
