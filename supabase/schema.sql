@@ -22,7 +22,8 @@ create table public.goals (
   last_cases int not null default 0 check (last_cases >= 0),
   fyc numeric(12,2) not null default 0 check (fyc >= 0),
   cases int not null default 0 check (cases >= 0),
-  award text not null default 'None' check (char_length(award) <= 60),
+  award text not null default 'None' check (char_length(award) <= 60), -- no longer used
+  awards text[] not null default '{}' check (cardinality(awards) <= 20 and char_length(array_to_string(awards, ',')) <= 600),
   share_inc boolean not null default false,
   share_well boolean not null default false,
   committed date,
@@ -109,8 +110,8 @@ begin
   if (select auth.uid()) is null then return new; end if;
   new.member_id := old.member_id;
   if old.committed is not null then
-    if (new.last, new.last_cases, new.fyc, new.cases, new.award, new.committed, new.locked_on)
-       is distinct from (old.last, old.last_cases, old.fyc, old.cases, old.award, old.committed, old.locked_on) then
+    if (new.last, new.last_cases, new.fyc, new.cases, new.awards, new.committed, new.locked_on)
+       is distinct from (old.last, old.last_cases, old.fyc, old.cases, old.awards, old.committed, old.locked_on) then
       raise exception 'These goals are locked and cannot be changed.' using errcode = 'P0001';
     end if;
   elsif new.committed is not null then
