@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#d31145">
 <meta name="apple-mobile-web-app-title" content="ADC-TIN Goals">
 <link rel="apple-touch-icon" href="icons/adc-tin-full-180.png"><link rel="icon" type="image/png" sizes="192x192" href="icons/adc-tin-ball-192.png"><link rel="manifest" href="icons/manifest.webmanifest">
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Racing+Sans+One&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#171513);--ink:light-dark(#242322,#f5f1e8);--mute:light-dark(#625c50,#b8b0a0);--rule:light-dark(#e3ddd0,#3d3832);--field:light-dark(#fff,#221f1c);
 --red:light-dark(#d31145,#e5325f);--gold:light-dark(#b08c34,#ba9844);--bronze:light-dark(#7a6320,#a89255);--stone:light-dark(#3a3734,#d8d0be);--brand:#d31145;--btn:light-dark(#242322,#f5f1e8);--btnink:light-dark(#fff,#171513)}
@@ -43,7 +43,8 @@ label.chk{display:flex;gap:10px;align-items:center;min-height:44px}input[type=ch
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--btn);color:var(--btnink);border-radius:12px;padding:8px 16px;display:flex;gap:12px;align-items:center;max-width:92vw}#toast[hidden]{display:none}#toast button{background:none;border:0;color:inherit;text-decoration:underline}
 details table{border-collapse:collapse;width:100%;max-width:460px}td,th{text-align:right;padding:5px 8px;border-bottom:1px solid var(--rule);font-variant-numeric:tabular-nums}td:first-child,th:first-child{text-align:left}summary{cursor:pointer;min-height:44px;padding-top:10px;font-weight:600}
 
-.gate{max-width:460px}.gate button:disabled{opacity:.6}#who{font-weight:600}
+.gate{max-width:460px}.gate button:disabled{opacity:.6}#who{order:-1;flex:1 0 100%;min-width:0;font:400 clamp(52px,13vw,96px)/1 'Racing Sans One',Figtree,system-ui,sans-serif;letter-spacing:.01em;overflow-wrap:anywhere;text-shadow:.045em .045em 0 #242322}
+#who:empty{display:none}.brand:has(#who:not(:empty)) h1{font-size:clamp(22px,4vw,28px)}
 </style></head><body>
 <div class="wrap">
 <header>
