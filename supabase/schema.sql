@@ -257,3 +257,49 @@ begin
 end $$;
 revoke all on function public.invite_member(text), public.use_invite(text, uuid) from public, anon, authenticated;
 grant execute on function public.invite_member(text), public.use_invite(text, uuid) to service_role;
+
+-- Activity goals: chosen in goals.activities (locks with the rest), counted in activity_log.
+alter table public.goals add column activities text[] not null default '{}' check (cardinality(activities) <= 20 and char_length(array_to_string(activities, ',')) <= 400);
+create table public.activity_log (
+  member_id uuid not null references public.members(id) on delete cascade,
+  activity text not null check (char_length(activity) between 1 and 20),
+  period date not null, -- a Monday, the 1st of a month, or 1 January
+  n int not null default 0 check (n between 0 and 99),
+  primary key (member_id, activity, period)
+);
+alter table public.activity_log enable row level security;
+create function app.open_period(d date) returns boolean language sql stable set search_path = '' as
+$$ select (extract(isodow from d) = 1 and d between app.today() - 13 and app.today())
+  or d in (date_trunc('month', app.today())::date, date_trunc('month', app.today() - interval '1 month')::date,
+    date_trunc('year', app.today())::date, date_trunc('year', app.today() + interval '1 year')::date) $$;
+revoke all on function app.open_period(date) from public;
+grant execute on function app.open_period(date) to authenticated;
+create policy read on public.activity_log for select to authenticated using (member_id = (select app.me()) or (select app.is_director()));
+create policy add on public.activity_log for insert to authenticated with check (member_id = (select app.me()) and app.open_period(period));
+create policy edit on public.activity_log for update to authenticated using (member_id = (select app.me()) and app.open_period(period)) with check (member_id = (select app.me()) and app.open_period(period));
+revoke all on public.activity_log from anon, authenticated;
+grant select, insert, update on public.activity_log to authenticated;
+grant all on public.activity_log to service_role;
+create or replace function app.guard_goals() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if (select auth.uid()) is null then return new; end if;
+  new.member_id := old.member_id;
+  if old.committed is not null then
+    if (new.last, new.last_cases, new.fyc, new.cases, new.awards, new.activities, new.committed, new.locked_on)
+       is distinct from (old.last, old.last_cases, old.fyc, old.cases, old.awards, old.activities, old.committed, old.locked_on) then
+      raise exception 'These goals are locked and cannot be changed.' using errcode = 'P0001';
+    end if;
+  elsif new.committed is not null then
+    if new.fyc <= 0 or new.cases <= 0 or cardinality(new.activities) = 0
+       or not exists (select 1 from public.courses c where c.member_id = new.member_id)
+       or not exists (select 1 from public.income i where i.member_id = new.member_id and i.goal > 0) then
+      raise exception 'Set every goal before you commit.' using errcode = 'P0001';
+    end if;
+    new.locked_on := app.today();
+    new.committed := date_trunc('week', app.today())::date;
+    new.seen := 0;
+  else
+    new.locked_on := null;
+  end if;
+  return new;
+end $$;
