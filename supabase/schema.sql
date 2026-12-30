@@ -75,7 +75,7 @@ create table public.production (
 );
 create table public.incentives (
   member_id uuid not null references public.members(id) on delete cascade,
-  -- 'h' is "All activities done for the year"
+  -- 'h' is any 3 activities completed for the year
   milestone text not null check (milestone in ('c1','q2','h','q3','ca','inc','q4','all')),
   given_on date not null default current_date,
   primary key (member_id, milestone)
@@ -333,3 +333,29 @@ begin
   end if;
   return new;
 end $$;
+
+-- Quick log: one row per thing done, in place of activity_log's plain counts. Numbers only, never client details.
+create table public.activity_entries (
+  id uuid primary key default gen_random_uuid(),
+  member_id uuid not null references public.members(id) on delete cascade,
+  activity text not null check (char_length(activity) between 1 and 20),
+  on_date date not null,
+  n int not null default 1 check (n between 1 and 999), -- what counts towards the goal
+  x int not null default 0 check (x between 0 and 9999),
+  y int not null default 0 check (y between 0 and 9999),
+  z int not null default 0 check (z between 0 and 9999),
+  note text not null default '' check (char_length(note) <= 80),
+  created_at timestamptz not null default now()
+);
+create index activity_entries_member on public.activity_entries(member_id, on_date);
+alter table public.activity_entries enable row level security;
+create policy read on public.activity_entries for select to authenticated using (member_id = (select app.me()) or (select app.is_director()));
+create policy add on public.activity_entries for insert to authenticated with check (member_id = (select app.me()) and on_date between app.today() - 31 and app.today());
+create policy edit on public.activity_entries for update to authenticated using (member_id = (select app.me()) and on_date between app.today() - 31 and app.today()) with check (member_id = (select app.me()) and on_date between app.today() - 31 and app.today());
+create policy remove on public.activity_entries for delete to authenticated using (member_id = (select app.me()) and on_date between app.today() - 31 and app.today());
+revoke all on public.activity_entries from anon, authenticated;
+grant select, insert, update, delete on public.activity_entries to authenticated;
+grant all on public.activity_entries to service_role;
+-- 'a2' is any 2 activities completed for the year
+alter table public.incentives drop constraint incentives_milestone_check;
+alter table public.incentives add constraint incentives_milestone_check check (milestone in ('c1','q2','h','q3','ca','inc','q4','a2','all'));
