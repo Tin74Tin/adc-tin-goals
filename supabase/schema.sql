@@ -359,3 +359,15 @@ grant all on public.activity_entries to service_role;
 -- 'a2' is any 2 activities completed for the year
 alter table public.incentives drop constraint incentives_milestone_check;
 alter table public.incentives add constraint incentives_milestone_check check (milestone in ('c1','q2','h','q3','ca','inc','q4','a2','all'));
+-- Renewals and other pay: empty means not entered yet, 0 means none. It can be filled in once after the goals are set.
+alter table public.income alter column other drop default, alter column other drop not null;
+update public.income set other = null where other = 0;
+create or replace function app.guard_income() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if (select auth.uid()) is null then return new; end if;
+  new.member_id := old.member_id;
+  if app.locked(old.member_id) and ((new.goal, new.avg) is distinct from (old.goal, old.avg) or (old.other is not null and new.other is distinct from old.other)) then
+    raise exception 'These goals are locked and cannot be changed.' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
