@@ -5,7 +5,7 @@ const YEAR=2027,M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','
 // From the director's list, 30 Dec 2026. Each award: name, target.
 const AWARDS=[['Personal clubs, by minimum FYC',[['Premier Centurion','$100,000 FYC'],['Premier Superstar Platinum','$80,000 FYC'],['Premier Superstar','$70,000 FYC'],['Premier MDC Platinum','$50,000 FYC'],['Premier MDC Gold','$40,000 FYC'],['Premier MDC','$30,000 FYC'],['Rising Star','$20,000 FYC, new FSCs only, once']]],
 ['MDRT 2027, based on 2026 production',[['MDRT','FYCC $75,800, FYP $227,400, income $131,300'],['COT','FYCC $227,400, FYP $682,200, income $393,900'],['TOT','FYCC $454,800, FYP $1,364,400, income $787,800']]],
-['Other',[['Career Benefit','']]]];
+['Career Benefit, by Life FYP (RP only) and lives',[['Career Benefit A','$30,400 and 24 lives, from contract year 7'],['Career Benefit B','$60,800 and 17 lives, from contract year 7'],['Career Benefit C','$91,200 and 8 lives, from contract year 7'],['Career Benefit','Contract years 1 to 6: ask your director']]]];
 // Activity goals from the director, 30 Dec 2026: id, name, how often, how many (at least).
 const ACTS=[['tele','Weekly telethon','week',1],['ligrun','Initiate at least 1 LIG event','year',1],['ligjoin','Participate in LIG activity','year',1],['client','Participate in at least 2 client events by AIA or ADC','year',2],
 ['review','Client reviews: meet at least 4 existing clients a month','month',4],['refer','Referrals: ask for at least 2 a week','week',2],['appt','New appointments: at least 3 client meetings a week','week',3]];
@@ -19,7 +19,7 @@ review:{b:'Log client reviews',f:[['n','Reviews done'],['x','Follow-ups needed']
 const LOG_DAYS=31,daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return day(d)};
 // What this agent chose, their own activity last. Names are made safe to show here, because "other" is typed by the agent.
 const chosenActs=a=>[...ACTS,['other',a.oName,a.oEvery,a.oMin]].filter(x=>a.acts.includes(x[0])).map(([id,n,...x])=>[id,esc(n),...x]);
-const TARGET=Object.fromEntries(AWARDS.flatMap(([g,l],i)=>l.map(([n,t])=>[n,i===1?t+' ('+g+')':t]))),chosen=n=>n?n+' chosen':'none chosen';
+const TARGET=Object.fromEntries(AWARDS.flatMap(([g,l],i)=>l.map(([n,t])=>[n,i===1?t+' ('+g+')':i===2&&t[0]==='$'?t.replace(' and',' Life FYP (RP only) and'):t]))),chosen=n=>n?n+' chosen':'none chosen';
 const PHYS=['Exercise','Walk 8,000 steps','Sleep 7 hours','Cook a healthy meal'],MIND=['No-work evening','10 quiet minutes','Time with family or friends','Write 3 good things'];
 const LINES=['Life RP','Life SP','Health Shield','PA','CS'],SLOT=[0,1,2,3,6],tot=v=>v[0]+v[1]+v[2]+v[3]+(v[5]||0)+(v[6]||0);
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
