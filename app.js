@@ -50,8 +50,9 @@ const need=({data,error})=>{if(error)throw error;return data};
 // Read everything this person may see. The database decides what that is.
 async function load(){
 const old1st=(x,y)=>x.created_at<y.created_at?-1:x.created_at>y.created_at?1:0,[mem,goals,income,habits,log,courses,prod,given,did,typed,sum]=await Promise.all([...['members','goals','income','habits','habit_log','courses','production','incentives','activity_entries','district_totals'].map(t=>rows(t,TABLES[t])),db.rpc('district_months',{y:YEAR}).then(need)]);
+mem.sort((x,y)=>x.name.localeCompare(y.name,'en',{sensitivity:'base',numeric:true})||old1st(x,y));
 district=[1,2,3].map(k=>{const t=typed.find(x=>x.year===YEAR&&x.month===k),own=t&&t.total!==null;return{sum:sum[k]===undefined?null:+sum[k],typed:own?+t.total:null,on:own?t.updated_on:null}});uncounted=mem.filter(m=>m.role==='agent'&&m.active&&!m.in_district).map(m=>m.name);
-mem.sort(old1st);courses.sort(old1st);did.sort((x,y)=>y.on_date.localeCompare(x.on_date)||old1st(y,x));
+courses.sort(old1st);did.sort((x,y)=>y.on_date.localeCompare(x.on_date)||old1st(y,x));
 const by=(rows,id)=>rows.find(r=>r.member_id===id)||{},all=(rows,id)=>rows.filter(r=>r.member_id===id);
 team=mem.filter(m=>m.role==='agent'&&m.active).map(m=>{const g=by(goals,m.id),i=by(income,m.id),h=by(habits,m.id),year=y=>Object.fromEntries(all(prod,m.id).filter(p=>p.year===y).map(p=>[p.month,[+p.rp,+p.sp,+p.hs,+p.pa,p.cases,0,+p.cs]]));
 return{id:m.id,name:m.name,counts:m.in_district,gi:Object.fromEntries(all(prod,m.id).filter(p=>p.year===YEAR-1&&+p.gi).map(p=>[p.month,+p.gi])),cy:m.career||'',joined:!!m.user_id,last:+g.last||0,lastCases:g.last_cases||0,fyc:+g.fyc||0,cases:g.cases||0,awards:g.awards||[],acts:g.activities||[],oName:g.other_name||'',oEvery:g.other_every||'week',oMin:g.other_min||1,ents:all(did,m.id).map(e=>({id:e.id,k:e.activity,on:e.on_date,n:e.n,x:e.x,y:e.y,z:e.z,note:e.note})),shareInc:!!g.share_inc,shareWell:!!g.share_well,committed:g.committed||null,lockedOn:g.locked_on||null,bike:g.bike||'Race car',seen:g.seen||0,
