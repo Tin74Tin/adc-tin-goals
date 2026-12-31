@@ -399,3 +399,5 @@ $$ select case when (select app.me()) is null then '{}'::jsonb else coalesce((se
    where p.year = y and p.month <= 3 and m.in_district group by p.month) s), '{}'::jsonb) end $$;
 revoke all on function public.district_months(int) from public, anon;
 grant execute on function public.district_months(int) to authenticated;
+-- GI is kept for last year only: it raises the starting point for the new goal. It is never counted in this year's FYC or the charts.
+alter table public.production add column gi numeric(12,2) not null default 0;
