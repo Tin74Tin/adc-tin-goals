@@ -374,3 +374,28 @@ end $$;
 -- Contract year for the Career Benefit targets, set by the director. '3' means years 3 and 4, '5' means 5 and 6, '7' means 7 onwards, 'fsm' a new FSM.
 alter table public.members add column career text check (career in ('1','2','3','5','7','fsm'));
 grant update (career) on public.members to authenticated;
+-- Q1 Consistency Challenge: district FYC each month from Life RP, Life SP, HealthShield and PA. Everyone sees only the totals.
+-- in_district is false for made-up agents and for the director's own sales.
+alter table public.members add column in_district boolean not null default true;
+update public.members set in_district = false where name like '%(sample)' or name = 'Tin';
+-- A total the director types during the month. Empty means: add up the monthly figures instead.
+create table public.district_totals (
+  year int not null check (year between 2020 and 2100),
+  month int not null check (month between 1 and 12),
+  total numeric(12,2),
+  updated_on date not null default app.today(),
+  primary key (year, month)
+);
+alter table public.district_totals enable row level security;
+create policy read on public.district_totals for select to authenticated using ((select app.me()) is not null);
+create policy add on public.district_totals for insert to authenticated with check ((select app.is_director()));
+create policy edit on public.district_totals for update to authenticated using ((select app.is_director())) with check ((select app.is_director()));
+revoke all on public.district_totals from anon, authenticated;
+grant select, insert, update on public.district_totals to authenticated;
+grant all on public.district_totals to service_role;
+create function public.district_months(y int) returns jsonb language sql stable security definer set search_path = '' as
+$$ select case when (select app.me()) is null then '{}'::jsonb else coalesce((select jsonb_object_agg(s.month, s.t) from
+  (select p.month, sum(p.rp + p.sp + p.hs + p.pa) t from public.production p join public.members m on m.id = p.member_id
+   where p.year = y and p.month <= 3 and m.in_district group by p.month) s), '{}'::jsonb) end $$;
+revoke all on function public.district_months(int) from public, anon;
+grant execute on function public.district_months(int) to authenticated;

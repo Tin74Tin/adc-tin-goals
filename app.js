@@ -38,7 +38,7 @@ const day=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+Stri
 const week=back=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7-7*back);return day(d)};
 const nice=s=>{const[y,m,d]=s.split('-');return+d+' '+M[m-1]+' '+y};
 const db=supabase.createClient('https://mxdsnfdvkeqkdsvqgrwk.supabase.co','sb_publishable_QEUPlXiDb-F-2LVC-FLELA_DMzv7j8_');
-let team=[],who=null,ui={view:'mine',id:null,edit:null,g:{}},prev=null,timer;
+let district=[],uncounted=[],team=[],who=null,ui={view:'mine',id:null,edit:null,g:{}},prev=null,timer;
 const run=o=>{const t={},b=[0,0,0,0,0,0,0];for(let k=1;o[k];k++){o[k].forEach((v,i)=>b[i]+=v);t[k]={f:tot(b),c:b[4],b:[...b]}}return t};
 const derive=()=>team.forEach(a=>{a.ytd=run(a.now);a.ly=run(a.old)});
 const gap=o=>{const top=Math.max(0,...Object.keys(o).map(Number));for(let k=1;k<top;k++)if(!o[k])return k;return 0};
@@ -48,7 +48,8 @@ const copy=x=>JSON.parse(JSON.stringify(x)),same=(a,b)=>JSON.stringify(a)===JSON
 const need=({data,error})=>{if(error)throw error;return data};
 // Read everything this person may see. The database decides what that is.
 async function load(){
-const old1st=(x,y)=>x.created_at<y.created_at?-1:x.created_at>y.created_at?1:0,[mem,goals,income,habits,log,courses,prod,given,did]=await Promise.all(['members','goals','income','habits','habit_log','courses','production','incentives','activity_entries'].map(t=>rows(t,TABLES[t])));
+const old1st=(x,y)=>x.created_at<y.created_at?-1:x.created_at>y.created_at?1:0,[mem,goals,income,habits,log,courses,prod,given,did,typed,sum]=await Promise.all([...['members','goals','income','habits','habit_log','courses','production','incentives','activity_entries','district_totals'].map(t=>rows(t,TABLES[t])),db.rpc('district_months',{y:YEAR}).then(need)]);
+district=[1,2,3].map(k=>{const t=typed.find(x=>x.year===YEAR&&x.month===k),own=t&&t.total!==null;return{sum:sum[k]===undefined?null:+sum[k],typed:own?+t.total:null,on:own?t.updated_on:null}});uncounted=mem.filter(m=>m.role==='agent'&&m.active&&!m.in_district).map(m=>m.name);
 mem.sort(old1st);courses.sort(old1st);did.sort((x,y)=>y.on_date.localeCompare(x.on_date)||old1st(y,x));
 const by=(rows,id)=>rows.find(r=>r.member_id===id)||{},all=(rows,id)=>rows.filter(r=>r.member_id===id);
 team=mem.filter(m=>m.role==='agent'&&m.active).map(m=>{const g=by(goals,m.id),i=by(income,m.id),h=by(habits,m.id),year=y=>Object.fromEntries(all(prod,m.id).filter(p=>p.year===y).map(p=>[p.month,[+p.rp,+p.sp,+p.hs,+p.pa,p.cases,0,+p.cs]]));
@@ -57,7 +58,7 @@ income:+i.goal||0,other:i.other==null?null:+i.other,avg:+i.avg||0,earned:+i.earn
 log:Object.fromEntries(all(log,m.id).map(l=>[l.week,{p:l.p,m:l.m}])),courses:all(courses,m.id).map(c=>({id:c.id,t:c.title,by:c.due||'',done:c.done})),now:year(YEAR),old:year(YEAR-1),given:Object.fromEntries(all(given,m.id).map(x=>[x.milestone,x.given_on]))}});
 derive();base=copy(team)}
 // A copy of every row the director may see, for safe keeping. The database leaves out income and habits that are not shared.
-const TABLES={members:['id'],goals:['member_id'],income:['member_id'],habits:['member_id'],habit_log:['member_id','week'],courses:['id'],production:['member_id','year','month'],incentives:['member_id','milestone'],activity_log:['member_id','activity','period'],activity_entries:['id']};
+const TABLES={members:['id'],goals:['member_id'],income:['member_id'],habits:['member_id'],habit_log:['member_id','week'],courses:['id'],production:['member_id','year','month'],incentives:['member_id','milestone'],activity_log:['member_id','activity','period'],activity_entries:['id'],district_totals:['year','month']};
 // Reads page by page, because one request returns at most 1,000 rows
 const rows=async(t,keys)=>{for(let all=[];;){const got=need(await keys.reduce((q,k)=>q.order(k),db.from(t).select()).range(all.length,all.length+499));all=all.concat(got);if(got.length<500)return all}};
 async function backup(){const names=Object.keys(TABLES),got=await Promise.all(names.map(t=>rows(t,TABLES[t])));if(!got[0].length)throw Error('nothing to back up');
@@ -141,6 +142,14 @@ const phone=()=>`<section id="phone" style="--c:var(--gold)"><div class="row sp"
 <div><h3>iPhone, in Safari</h3><ol><li>Tap <b>Share</b>, the square with an arrow pointing up. If you don't see it, tap the <b>three dots</b> beside the address bar first.</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Keep <b>Open as Web App</b> on if you see it, then tap <b>Add</b>.</li><li>Open the new icon and <b>sign in once more</b>.</li></ol></div>
 <div><h3>Android, in Chrome</h3><ol><li>Tap the <b>three dots</b> beside the address bar.</li><li>Tap <b>Install and create shortcut</b> or <b>Add to Home screen</b>.</li><li>Tap <b>Install</b> or <b>Add</b>.</li><li>Open the new icon. Sign in if it asks.</li></ol></div></div>
 <p class="note">Use the same email and password you chose for this app.</p></section>`;
+// Q1 Consistency Challenge (director, 31 Dec 2026): the whole district, each month, without CS, GI or the director's own sales. Shown until the end of April, when March's figures are in.
+const Q1_GOAL=20000;
+const challenge=()=>{const now=daysAgo(0),boss=ui.view==='lead';if(now>YEAR+'-04-30')return'';
+return`<section id="q1" style="--c:var(--gold)"><div class="row sp"><h2>Q1 Consistency Challenge</h2>${boss?editBtn('q1','Update'):''}</div><p class="note">Our district's goal is ${$$(Q1_GOAL)} FYC each month. CS and GI don't count.</p>
+${boss&&ui.edit==='q1'?`<form data-f="q1"><p class="note">Type the district's total so far, without CS, GI or your own sales. You can update it as often as you like. Leave a month empty to add up the agents' monthly figures instead.</p><div class="fg">${district.map((d,i)=>field('q-'+(i+1),M[i]+' total so far ($)',d.typed??'')).join('')}</div>${end}</form>`:''}
+<div class="q1">${district.map((d,i)=>{const v=d.typed??d.sum,k=`${YEAR}-0${i+1}-01`;return`<div><p><b>${M[i]}</b>${v>=Q1_GOAL&&v!==null?' ✓':''}</p><div class="bar"><i style="width:${Math.max(0,Math.min(100,pct(v||0,Q1_GOAL)))}%"></i></div><p class="note">${v===null?(now<k?'Starts 1 '+M[i]:'No figures yet'):$$(v)+(v<Q1_GOAL?`, ${$$(Q1_GOAL-v)} to go`:', goal reached')}${d.on?`<br>Updated ${nice(d.on)}`:''}</p></div>`}).join('')}</div>${boss&&uncounted.length?`<p class="note">Not counted: ${esc(uncounted.join(', '))}</p>`:''}</section>`};
+async function saveQ1(){prev=null;const now=daysAgo(0),up=[1,2,3].map(k=>({year:YEAR,month:k,total:pay('q-'+k),updated_on:now})).filter(x=>x.total!==district[x.month-1].typed);
+try{for(const x of up)need(await db.from('district_totals').upsert(x));await queue;await load();ui.edit=null;toast('District total saved')}catch(e){console.error(e);toast("That didn't save. Check your connection and try again.");return}render()}
 const OTHER='Expected from renewals, bonuses and other pay ($). Enter 0 if none.';
 function mine(a){const p=pace(a),needF=Math.max(0,a.income-a.other),needC=a.avg?Math.ceil(needF/a.avg):0,d=a.courses.filter(c=>c.done).length,cur=a.log[week(0)]||{p:0,m:0};
 const habit=(k,l)=>{const h=a[k],v=cur[k]||0;return`<div><p class="note">My ${l.toLowerCase()} goal</p><h3 style="font-size:19px;font-weight:800">${esc(h.t)}, ${times(h.n)} a week</h3>${ABOUT[h.t]?`<p class="note">${ABOUT[h.t]}</p>`:''}<div class="row ticks" style="margin:10px 0 6px">${Array.from({length:h.n},(_,i)=>`<button data-do="tick" data-k="${k}" data-i="${i}" aria-pressed="${i<v}" aria-label="${esc(h.t)}, time ${i+1} this week">${i<v?'✓':i+1}</button>`).join('')}</div>
@@ -237,7 +246,7 @@ function render(){const on=document.activeElement,f=on?.id,spot=same2(on),main=$
 main.style.minHeight=main.offsetHeight+'px';
 $('tabs').innerHTML=`${onIcon()?'':`<button data-do="phone" aria-expanded="${!!ui.phone}">Add to phone</button>`}<button data-do="out">Sign out</button>`;
 $('title').textContent=(ui.view==='mine'?me().name:'Team')+' Goals '+YEAR;fitTitle();
-$('main').innerHTML=(ui.phone?phone():'')+(ui.view==='mine'?mine(me()):team.length||ui.edit==='agent'?lead():`<section style="--c:var(--red)"><h2>No agents yet</h2><div>${editBtn('agent','Add an agent')}</div></section>`);if(lists().length===n)lists().forEach((d,i)=>{d.open=open[i]});draw();road();main.style.minHeight='';
+$('main').innerHTML=(ui.phone?phone():'')+challenge()+(ui.view==='mine'?mine(me()):team.length||ui.edit==='agent'?lead():`<section style="--c:var(--red)"><h2>No agents yet</h2><div>${editBtn('agent','Add an agent')}</div></section>`);if(lists().length===n)lists().forEach((d,i)=>{d.open=open[i]});draw();road();main.style.minHeight='';
 (f?$(f):spot&&main.querySelector(spot))?.focus({preventScroll:true});scrollTo(0,y)}
 const act={
  phone:()=>{ui.phone=!ui.phone;prev=null;render();if(ui.phone)$('phone').scrollIntoView({block:'nearest'})},
@@ -277,7 +286,7 @@ document.addEventListener('change',e=>{const t=e.target;if(t.id==='bike'){me().b
 document.addEventListener('toggle',e=>{const t=e.target;if(t.id==='miles')ui.miles=t.open;if(t.id==='act-how')ui.how=t.open;if(['cbform','cbaim'].includes(t.id))ui[t.id]=t.open;if(t.className==='log')ui.logs={...ui.logs,[t.id.slice(4)]:t.open};if(t.className==='goals')ui.g={...ui.g,[t.dataset.id]:t.open}},true);
 const ticked=()=>[...document.querySelectorAll('[name=act]:checked')].map(x=>x.value);
 const actProblem=()=>{const t=ticked();return t.includes('other')&&!$('o-n').value.trim()?'Type your own activity, or untick Other.':t.length<MIN_ACTS?`Choose at least ${MIN_ACTS} activities. You have ${t.length}.`:''};
-document.addEventListener('submit',e=>{e.preventDefault();const k=e.target.dataset.f;if(LOCKED.includes(k)&&me().committed)return;for(const i of['c-t','a-n','l-note'])if($(i)?.required&&!$(i).value.trim())return toast('Please type a name first');if(k==='renew'&&!/\d/.test($('i-oth2').value))return toast('Type an amount, or 0 if you have none.');if(k==='in')return signIn();if(k==='join')return join();if(k==='agent')return addAgent();if(k==='activity'){const m=actProblem();if(m){$('act-msg').textContent=m;$('act-msg').hidden=false;return}}change(()=>{save[k](me());ui.edit=null},'Saved')});
+document.addEventListener('submit',e=>{e.preventDefault();const k=e.target.dataset.f;if(LOCKED.includes(k)&&me().committed)return;for(const i of['c-t','a-n','l-note'])if($(i)?.required&&!$(i).value.trim())return toast('Please type a name first');if(k==='renew'&&!/\d/.test($('i-oth2').value))return toast('Type an amount, or 0 if you have none.');if(k==='in')return signIn();if(k==='join')return join();if(k==='agent')return addAgent();if(k==='q1')return saveQ1();if(k==='activity'){const m=actProblem();if(m){$('act-msg').textContent=m;$('act-msg').hidden=false;return}}change(()=>{save[k](me());ui.edit=null},'Saved')});
 $('undo').onclick=()=>{if(prev){team=JSON.parse(prev);prev=null;derive();store();render()}$('toast').hidden=true};
 async function addAgent(){prev=null;const{data,error}=await db.from('members').insert({name:$('a-n').value.trim()}).select('id').single();if(error)return toast("Couldn't add them. Please try again.");ui.edit=null;await load();render();toast('Agent added. Next, get their sign-in link.');document.querySelector(`[data-do=invite][data-id="${data.id}"]`)?.scrollIntoView({block:'center'})}
 // Signing in
