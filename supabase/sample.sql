@@ -33,3 +33,5 @@ insert into public.activity_entries(member_id,activity,on_date,n,x,y,z,note) sel
 ('Dana (sample)','appt','2026-12-17',2,0,0,0,''),('Dana (sample)','appt','2026-12-22',4,1,0,0,''),('Dana (sample)','appt','2026-12-29',3,1,0,0,''),
 ('Alex (sample)','tele','2026-12-23',1,30,9,1,''),('Alex (sample)','client','2027-01-23',1,0,0,0,'Made-up family day'),('Alex (sample)','client','2027-03-13',1,0,0,0,'Made-up golf day'),('Alex (sample)','appt','2026-12-29',1,0,0,0,''),
 ('Bala (sample)','tele','2026-12-15',1,25,8,1,'')) v(m,a,d,n,x,y,z,t) join public.members m on m.name=v.m;
+
+update public.members set career=case left(name,1) when 'D' then '5' when 'A' then '2' else '1' end where name in ('Dana (sample)','Alex (sample)','Bala (sample)');

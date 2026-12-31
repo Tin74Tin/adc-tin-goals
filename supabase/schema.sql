@@ -371,3 +371,6 @@ begin
   end if;
   return new;
 end $$;
+-- Contract year for the Career Benefit targets, set by the director. '3' means years 3 and 4, '5' means 5 and 6, '7' means 7 onwards, 'fsm' a new FSM.
+alter table public.members add column career text check (career in ('1','2','3','5','7','fsm'));
+grant update (career) on public.members to authenticated;
