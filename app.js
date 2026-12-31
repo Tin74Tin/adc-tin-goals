@@ -121,6 +121,15 @@ ${ui.edit==='activity'?`<form data-f="activity"><p>Tick at least ${MIN_ACTS} act
 <div id="act-own"${a.acts.includes('other')?'':' hidden'}>${field('o-n','Your activity',a.oName,'maxlength="80"')}<div class="fg" style="margin-top:12px">${pick('o-m','At least how many times',Array.from({length:20},(_,i)=>String(i+1)),String(a.oMin))}<label for="o-e">How often<select id="o-e">${[['week','Every week'],['month','Every month'],['year','In the year']].map(([v,l])=>`<option value="${v}"${v===a.oEvery?' selected':''}>${l}</option>`).join('')}</select></label></div></div>
 <p id="act-msg" class="due" role="alert" hidden></p>${end}</form>`:''}
 ${a.acts.length?`<p class="note">Log each one after you do it, up to ${LOG_DAYS} days back. Your director can see your log.</p><p class="note">An activity is completed when you reach its ${YEAR} total. Your race has a milestone for any 2 completed and another for any 3, so choosing more never counts against you. A full year counts ${YEAR_WEEKS} weeks, to allow for leave and holidays. If you miss a week, you can catch up later.${daysAgo(0)<YEAR+'-01-01'?` <b>The ${YEAR} totals start on 1 January.</b>`:''}</p><div class="two">${chosenActs(a).map(x=>activity(x,a)).join('')}</div>`:ui.edit==='activity'?'':'<p>Choose at least ${MIN_ACTS} activities you will commit to this year.</p>'}</section>`;
+// Home screen icon: the QR code holds only the app's address, never a sign-in link.
+const onIcon=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+const phoneSeen=v=>{try{return v?localStorage.setItem('phone-steps','done'):localStorage.getItem('phone-steps')}catch{}};
+const phone=()=>`<section id="phone" style="--c:var(--gold)"><div class="row sp"><h2>Put the app on your phone</h2><button data-do="phone">Done</button></div>
+<p>${ui.view==='lead'?'Show this to your agents. They need to set up their sign-in with your link first.':'Add the ADC-TIN icon to your home screen, so you can open your goals with one tap.'}</p>
+<div class="phone"><div class="qr${ui.view==='lead'?' top':''}"><img src="qr.svg" alt="QR code that opens the app at tin74tin.github.io/adc-tin-goals" width="220" height="220"><p class="note">${ui.view==='lead'?'Agents scan this with their phone camera and tap the link.':"<b>On a computer?</b> Scan this with your phone's camera and tap the link."}</p></div>
+<div><h3>iPhone, in Safari</h3><ol><li>Tap <b>Share</b>, the square with an arrow pointing up. If you don't see it, tap the <b>three dots</b> beside the address bar first.</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Keep <b>Open as Web App</b> on if you see it, then tap <b>Add</b>.</li><li>Open the new icon and <b>sign in once more</b>.</li></ol></div>
+<div><h3>Android, in Chrome</h3><ol><li>Tap the <b>three dots</b> beside the address bar.</li><li>Tap <b>Install and create shortcut</b> or <b>Add to Home screen</b>.</li><li>Tap <b>Install</b> or <b>Add</b>.</li><li>Open the new icon. Sign in if it asks.</li></ol></div></div>
+<p class="note">Use the same email and password you chose for this app.</p></section>`;
 function mine(a){const p=pace(a),needF=Math.max(0,a.income-a.other),needC=a.avg?Math.ceil(needF/a.avg):0,d=a.courses.filter(c=>c.done).length,cur=a.log[week(0)]||{p:0,m:0};
 const habit=(k,l)=>{const h=a[k],v=cur[k]||0;return`<div><p class="note">My ${l.toLowerCase()} goal</p><h3 style="font-size:19px;font-weight:800">${esc(h.t)}, ${times(h.n)} a week</h3>${ABOUT[h.t]?`<p class="note">${ABOUT[h.t]}</p>`:''}<div class="row ticks" style="margin:10px 0 6px">${Array.from({length:h.n},(_,i)=>`<button data-do="tick" data-k="${k}" data-i="${i}" aria-pressed="${i<v}" aria-label="${esc(h.t)}, time ${i+1} this week">${i<v?'✓':i+1}</button>`).join('')}</div>
 <p style="margin-bottom:14px">${v>=h.n?'<b>Goal reached this week</b>':`<b>${v} of ${h.n}</b> done this week`}</p>
@@ -214,11 +223,12 @@ const same2=e=>e?.dataset?.do?`[data-do="${e.dataset.do}"]`+['id','k','i'].filte
 const lists=()=>[...$('main').querySelectorAll('details')];
 function render(){const on=document.activeElement,f=on?.id,spot=same2(on),main=$('main'),y=scrollY,open=lists().map(d=>d.open),n=open.length;
 main.style.minHeight=main.offsetHeight+'px';
-$('tabs').innerHTML='<button data-do="out">Sign out</button>';
+$('tabs').innerHTML=`${onIcon()?'':`<button data-do="phone" aria-expanded="${!!ui.phone}">Add to phone</button>`}<button data-do="out">Sign out</button>`;
 $('title').textContent=(ui.view==='mine'?me().name:'Team')+' Goals '+YEAR;fitTitle();
-$('main').innerHTML=ui.view==='mine'?mine(me()):team.length||ui.edit==='agent'?lead():`<section style="--c:var(--red)"><h2>No agents yet</h2><div>${editBtn('agent','Add an agent')}</div></section>`;if(lists().length===n)lists().forEach((d,i)=>{d.open=open[i]});draw();road();main.style.minHeight='';
+$('main').innerHTML=(ui.phone?phone():'')+(ui.view==='mine'?mine(me()):team.length||ui.edit==='agent'?lead():`<section style="--c:var(--red)"><h2>No agents yet</h2><div>${editBtn('agent','Add an agent')}</div></section>`);if(lists().length===n)lists().forEach((d,i)=>{d.open=open[i]});draw();road();main.style.minHeight='';
 (f?$(f):spot&&main.querySelector(spot))?.focus({preventScroll:true});scrollTo(0,y)}
 const act={
+ phone:()=>{ui.phone=!ui.phone;if(!ui.phone)phoneSeen(true);prev=null;render();if(ui.phone)$('phone').scrollIntoView({block:'nearest'})},
  out:async()=>{await queue;await db.auth.signOut({scope:'local'});who=null;team=[];prev=null;gate()},
  invite:async b=>{b.disabled=true;const{data,error}=await db.rpc('create_invite',{m:b.dataset.id});if(error){b.disabled=false;prev=null;return toast("Couldn't make a link. Please try again.")}ui.link={id:b.dataset.id,url:location.origin+location.pathname+'#join='+data};render();$('lnk')?.select()},
  copy:async()=>{prev=null;try{await navigator.clipboard.writeText($('lnk').value);toast('Link copied. Send it to that agent only.')}catch{$('lnk').select();toast('Press and hold the link to copy it.')}},
@@ -276,7 +286,7 @@ async function join(){if($('g-p').value!==$('g-p2').value)return say('The two pa
 history.replaceState(null,'',location.pathname);const{error}=await db.auth.signInWithPassword({email,password});error?gate():open()}
 async function open(){page('Goals '+YEAR,'<p>Loading your goals...</p>');try{const{data:{user}}=await db.auth.getUser();if(!user){await db.auth.signOut({scope:'local'});return gate()}
 who=need(await db.from('members').select('id,name,role').eq('user_id',user.id).maybeSingle());if(!who){await db.auth.signOut({scope:'local'});page('Sign in','<p class="due">This sign-in is not on the team any more. Please ask your director.</p>');return}
-await load();ui={view:who.role==='director'?'lead':'mine',id:who.id,edit:null,g:{}};render()}catch(e){console.error(e);page('Goals '+YEAR,"<p class=\"due\">Can't load your goals. Check your internet.</p><div><button data-do=\"retry\">Try again</button></div>")}}
+await load();ui={view:who.role==='director'?'lead':'mine',id:who.id,edit:null,g:{},phone:who.role!=='director'&&!onIcon()&&!phoneSeen()};render()}catch(e){console.error(e);page('Goals '+YEAR,"<p class=\"due\">Can't load your goals. Check your internet.</p><div><button data-do=\"retry\">Try again</button></div>")}}
 act.retry=()=>open();
 addEventListener('change',e=>{if(e.target.name==='act'){$('act-own').hidden=!$('act-other').checked;if(e.target.id==='act-other'&&e.target.checked)$('o-n').focus()}if($('act-msg')&&!$('act-msg').hidden){const m=actProblem();$('act-msg').textContent=m;$('act-msg').hidden=!m}if(e.target.name==='aw')$('aw-n').textContent=chosen(document.querySelectorAll('[name=aw]:checked').length)});
 addEventListener('hashchange',()=>{if(token())gate()});
