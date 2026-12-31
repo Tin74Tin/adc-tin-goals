@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>ADC-TIN Apps</title>
+<!-- Tin's home page: links only. This page is public, so never put names, figures, counts or keys here. -->
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#d31145">
+<meta name="apple-mobile-web-app-title" content="ADC-TIN">
+<link rel="apple-touch-icon" href="../icons/adc-tin-full-180.png"><link rel="icon" type="image/png" sizes="192x192" href="../icons/adc-tin-ball-192.png"><link rel="manifest" href="manifest.webmanifest">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#171513);--ink:light-dark(#242322,#f5f1e8);--mute:light-dark(#625c50,#b8b0a0);--rule:light-dark(#e3ddd0,#3d3832);--card:light-dark(#fff,#221f1c);--tint:light-dark(#faf6ec,#332d22);--bronze:light-dark(#7a6320,#cdb36a);--gold:#b08c34;--brand:#d31145}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif}
+.wrap{max-width:880px;margin:auto;padding:0 max(5vw,16px) 48px}
+h1,h2,h3,p,ol{margin:0}
+header{background:var(--brand);height:12px;height:calc(12px + env(safe-area-inset-top))}
+.top{display:flex;align-items:center;gap:20px;padding:24px 0 28px}
+.top img{height:112px;width:auto;background:#fff;border-radius:12px;padding:6px}
+h1{font-size:clamp(30px,6vw,42px);line-height:1.1;font-weight:800}
+.top p{color:var(--mute)}
+.cards,.steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.card{display:grid;grid-template-columns:64px minmax(0,1fr);grid-template-rows:auto 1fr auto;gap:4px 16px;padding:22px;border:1.5px solid var(--rule);border-radius:18px;background:var(--card);color:inherit;text-decoration:none}
+.card svg{grid-row:1/3;width:64px;height:64px;padding:13px;border-radius:15px;background:var(--tint);color:var(--bronze)}
+.card h2{font-size:23px;font-weight:800;line-height:1.2}
+.card p{color:var(--mute);font-size:15px}
+.open{grid-column:1/-1;margin-top:16px;min-height:48px;display:grid;place-items:center;border-radius:11px;background:var(--brand);color:#fff;font-weight:600;font-size:17px}
+.card:hover{border-color:var(--gold)}.card:active .open{background:#a90d37}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.how{margin-top:40px}.how>h2{font-size:20px;font-weight:800;margin-bottom:14px}
+.steps h3{font-size:16px;font-weight:600}.steps ol{padding-left:20px;color:var(--mute);font-size:15px}.steps b{color:var(--ink);font-weight:600}
+/* the steps disappear once the page is opened from its own icon */
+@media(display-mode:standalone){.how{display:none}}
+@media(max-width:640px){.cards,.steps{grid-template-columns:minmax(0,1fr);gap:16px}.top{gap:14px;padding:18px 0 20px}.top img{height:88px}.card{padding:18px}}
+</style></head><body>
+<header></header>
+<div class="wrap">
+<div class="top"><img src="../logo.png" alt="ADC-TIN, success, our choice"><div><h1>ADC-TIN Apps</h1><p>Choose where to go</p></div></div>
+<main class="cards">
+<a class="card" href="https://tin74tin.github.io/adc-tin-goals/" target="_blank" rel="noopener">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 22V3M5 4c5-3 8 3 14 0v10c-6 3-9-3-14 0"/></svg>
+<h2>Goals</h2><p>FSCs' goals, production and milestones. Opens with your goals app sign-in.</p><span class="open">Open Goals</span></a>
+<a class="card" href="https://claude.ai/artifact/XDh1pMnuT7uasx5Dzw47K7" target="_blank" rel="noopener">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="7" r="4"/><path d="M2.5 21v-1.500a6 6 0 0 1 6-6h3a6 6 0 0 1 3 .8M19 14v7M15.500 17.500h7"/></svg>
+<h2>Recruitment</h2><p>Candidates, follow-ups and exam papers. Opens with Tin's Claude login only.</p><span class="open">Open Recruitment</span></a>
+</main>
+<section class="how"><h2>Put this page on your phone and Mac</h2><div class="steps">
+<div><h3>iPhone, in Safari</h3><ol><li>Tap <b>Share</b>, the square with an arrow pointing up. If you don't see it, tap the <b>three dots</b> beside the address bar first.</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Keep <b>Open as Web App</b> on if you see it, then tap <b>Add</b>.</li></ol></div>
+<div><h3>Mac, in Safari</h3><ol><li>In the menu bar at the top, click <b>File</b>.</li><li>Click <b>Add to Dock</b>.</li><li>Click <b>Add</b>.</li></ol></div>
+</div></section>
+</div></body></html>

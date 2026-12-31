@@ -1,0 +1,2 @@
+{"id":"./","name":"ADC-TIN","short_name":"ADC-TIN","start_url":"./","scope":"./","display":"standalone","background_color":"#ffffff","theme_color":"#d31145",
+"icons":[{"src":"../icons/adc-tin-full-192.png","sizes":"192x192","type":"image/png"},{"src":"../icons/adc-tin-full-512.png","sizes":"512x512","type":"image/png"},{"src":"../icons/adc-tin-ball-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}
