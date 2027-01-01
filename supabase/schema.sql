@@ -404,3 +404,17 @@ alter table public.production add column gi numeric(12,2) not null default 0;
 -- True once the agent has saved their own body and mind habits, so the setup steps can tick it. Until then the names are only suggestions.
 alter table public.habits add column chosen boolean not null default false;
 update public.habits set chosen = true where member_id in (select member_id from public.goals where committed is not null) or p_name <> 'Exercise' or m_name <> 'No-work evening';
+-- Full-year sales from AIA, for the director only. FYC includes GI and CS, as AIA reports it.
+-- who: a member's id, 'own' (the director's own sales), 'left' (people who have left) or 'total' (AIA's district total).
+-- An empty fyc means the person sold that year but the figure is not in yet.
+create table public.sales_history (
+  year int not null check (year between 2020 and 2100),
+  who text not null check (who in ('own','left','total') or who ~ '^[0-9a-f-]{36}$'),
+  fyc numeric(12,2),
+  primary key (year, who)
+);
+alter table public.sales_history enable row level security;
+create policy read on public.sales_history for select to authenticated using ((select app.is_director()));
+revoke all on public.sales_history from anon, authenticated;
+grant select on public.sales_history to authenticated;
+grant all on public.sales_history to service_role;
