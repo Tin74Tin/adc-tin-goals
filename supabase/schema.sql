@@ -406,7 +406,7 @@ alter table public.habits add column chosen boolean not null default false;
 update public.habits set chosen = true where member_id in (select member_id from public.goals where committed is not null) or p_name <> 'Exercise' or m_name <> 'No-work evening';
 -- Full-year sales from AIA, for the director only. FYC includes GI and CS, as AIA reports it.
 -- who: a member's id, 'own' (the director's own sales), 'left' (people who have left) or 'total' (AIA's district total).
--- An empty fyc means the person sold that year but the figure is not in yet.
+-- An empty fyc means the person sold that year but the figure is not listed on its own.
 create table public.sales_history (
   year int not null check (year between 2020 and 2100),
   who text not null check (who in ('own','left','total') or who ~ '^[0-9a-f-]{36}$'),
