@@ -296,7 +296,7 @@ const act={
  step:b=>{const k=b.dataset.k;if(me().committed)return;ui.edit=k;ui.after=null;render();const f=document.querySelector(`form[data-f=${k}]`);f.closest('section').scrollIntoView({block:'start'});f.querySelector('input,select')?.focus({preventScroll:true})},
  review:()=>{ui.edit='commit';ui.after=null;render();$('steps').scrollIntoView({block:'start'})},
  quick:()=>{const a=me(),on=ui.edit==='log'&&ui.top;ui.edit=on?null:'log';ui.top=true;ui.logId=null;if(!on)ui.logFor=(a.ents.find(e=>a.acts.includes(e.k))||{k:chosenActs(a)[0][0]}).k;render();if(!on)logFocus()},
- pick:b=>{ui.logFor=b.dataset.id;render();logFocus()},
+ pick:b=>{const on=$('l-on').value;ui.logFor=b.dataset.id;render();$('l-on').value=on;logFocus()},
  grow:b=>{const g=1+b.dataset.g/100,y=lastYear(me()),l=y.f||num($('s-last').value),c=y.c||num($('s-lastc').value);if(!l)return toast("Last year's FYC is not in yet. Type it in, or type your goal below.");$('s-fyc').value=Math.round(l*g/100)*100;if(c)$('s-cases').value=Math.round(c*g)},
  log:b=>{ui.edit='log';ui.top=false;ui.logFor=b.dataset.id;ui.logId=b.dataset.k||null;render();document.querySelector('form[data-f=log] input:not([type=date])')?.focus({preventScroll:true});document.querySelector('form[data-f=log]').scrollIntoView({block:'nearest'})},
  unlog:b=>{ui.edit=null;change(()=>{const a=me();a.ents=a.ents.filter(e=>e.id!==b.dataset.k)},'Entry deleted')},
