@@ -401,3 +401,6 @@ revoke all on function public.district_months(int) from public, anon;
 grant execute on function public.district_months(int) to authenticated;
 -- GI is kept for last year only: it raises the starting point for the new goal. It is never counted in this year's FYC or the charts.
 alter table public.production add column gi numeric(12,2) not null default 0;
+-- True once the agent has saved their own body and mind habits, so the setup steps can tick it. Until then the names are only suggestions.
+alter table public.habits add column chosen boolean not null default false;
+update public.habits set chosen = true where member_id in (select member_id from public.goals where committed is not null) or p_name <> 'Exercise' or m_name <> 'No-work evening';

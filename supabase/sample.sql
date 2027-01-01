@@ -36,3 +36,4 @@ insert into public.activity_entries(member_id,activity,on_date,n,x,y,z,note) sel
 
 update public.members set career=case left(name,1) when 'D' then '5' when 'A' then '2' else '1' end where name in ('Dana (sample)','Alex (sample)','Bala (sample)');
 update public.members set in_district=false where name like '%(sample)';
+update public.habits set chosen=true where member_id in (select id from public.members where name like '%(sample)');
