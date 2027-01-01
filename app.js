@@ -34,7 +34,7 @@ const TARGET=Object.fromEntries(AWARDS.flatMap(([,l])=>l)),chosen=n=>n?n+' chose
 const PHYS=['Exercise','Walk 8,000 steps','Sleep 7 hours','Cook a healthy meal'],MIND=['No-work evening','10 quiet minutes','Time with family or friends','Write 3 good things'];
 const LINES=['Life RP','Life SP','HealthShield','PA','CS'],SLOT=[0,1,2,3,6],tot=v=>v[0]+v[1]+v[2]+v[3]+(v[5]||0)+(v[6]||0);
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const n0=x=>Math.round(x).toLocaleString('en-SG'),$$=x=>(Math.round(x)<0?'-$':'$')+n0(Math.abs(x)),amt=v=>{const s=String(v).trim(),n=+s.replace(/[^\d.]/g,'')||0;return/^[-(]/.test(s)?-n:n},num=v=>Math.max(0,+String(v).replace(/[^\d.]/g,'')||0),pct=(a,b)=>b>0?Math.round(a/b*100):0;
+const n0=x=>Math.round(x).toLocaleString('en-SG'),$$=x=>(Math.round(x)<0?'-$':'$')+n0(Math.abs(x)),amt=v=>{const s=String(v).trim(),n=+s.replace(/[^\d.]/g,'')||0;return/^[-(]/.test(s)?-n:n},num=v=>Math.max(0,+String(v).replace(/[^\d.]/g,'')||0)*(/\d\s*k\s*$/i.test(v)?1000:/\d\s*m\s*$/i.test(v)?1e6:1),pct=(a,b)=>b>0?Math.round(a/b*100):0;
 const day=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const week=back=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7-7*back);return day(d)};
 const nice=s=>{const[y,m,d]=s.split('-');return+d+' '+M[m-1]+' '+y};
@@ -48,8 +48,8 @@ const LOCKED=['sales','activity','course','income','well'];
 const copy=x=>JSON.parse(JSON.stringify(x)),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const need=({data,error})=>{if(error)throw error;return data};
 // Read everything this person may see. The database decides what that is.
-async function load(){
-const old1st=(x,y)=>x.created_at<y.created_at?-1:x.created_at>y.created_at?1:0,[mem,goals,income,habits,log,courses,prod,given,did,typed,sum]=await Promise.all([...['members','goals','income','habits','habit_log','courses','production','incentives','activity_entries','district_totals'].map(t=>rows(t,TABLES[t])),db.rpc('district_months',{y:YEAR}).then(need)]);
+async function load(keep=()=>true){
+const old1st=(x,y)=>x.created_at<y.created_at?-1:x.created_at>y.created_at?1:0,[mem,goals,income,habits,log,courses,prod,given,did,typed,sum]=await Promise.all([...['members','goals','income','habits','habit_log','courses','production','incentives','activity_entries','district_totals'].map(t=>rows(t,TABLES[t])),db.rpc('district_months',{y:YEAR}).then(need)]);if(!keep())return false;
 mem.sort((x,y)=>x.name.localeCompare(y.name,'en',{sensitivity:'base',numeric:true})||old1st(x,y));
 district=[1,2,3].map(k=>{const t=typed.find(x=>x.year===YEAR&&x.month===k),own=t&&t.total!==null;return{sum:sum[k]===undefined?null:+sum[k],typed:own?+t.total:null,on:own?t.updated_on:null}});uncounted=mem.filter(m=>m.role==='agent'&&m.active&&!m.in_district).map(m=>m.name);
 courses.sort(old1st);did.sort((x,y)=>y.on_date.localeCompare(x.on_date)||old1st(y,x));
@@ -58,7 +58,9 @@ team=mem.filter(m=>m.role==='agent'&&m.active).map(m=>{const g=by(goals,m.id),i=
 return{id:m.id,name:m.name,counts:m.in_district,gi:Object.fromEntries(all(prod,m.id).filter(p=>p.year===YEAR-1&&+p.gi).map(p=>[p.month,+p.gi])),cy:m.career||'',joined:!!m.user_id,last:+g.last||0,lastCases:g.last_cases||0,fyc:+g.fyc||0,cases:g.cases||0,awards:g.awards||[],acts:g.activities||[],oName:g.other_name||'',oEvery:g.other_every||'week',oMin:g.other_min||1,ents:all(did,m.id).map(e=>({id:e.id,k:e.activity,on:e.on_date,n:e.n,x:e.x,y:e.y,z:e.z,note:e.note})),shareInc:!!g.share_inc,shareWell:!!g.share_well,committed:g.committed||null,lockedOn:g.locked_on||null,bike:g.bike||'Race car',seen:g.seen||0,
 income:+i.goal||0,other:i.other==null?null:+i.other,avg:+i.avg||0,earned:+i.earned||0,p:{t:h.p_name||PHYS[0],n:h.p_times||3},m:{t:h.m_name||MIND[0],n:h.m_times||1},wellSet:!!h.chosen,
 log:Object.fromEntries(all(log,m.id).map(l=>[l.week,{p:l.p,m:l.m}])),courses:all(courses,m.id).map(c=>({id:c.id,t:c.title,by:c.due||'',done:c.done})),now:year(YEAR),old:year(YEAR-1),given:Object.fromEntries(all(given,m.id).map(x=>[x.milestone,x.given_on]))}});
-derive();base=copy(team)}
+derive();base=copy(team);return true}
+// Read again, but never over something the person tapped, typed or opened while the figures were on their way.
+const fresh=async()=>{if(!who||ui.edit||busy)return;const r=rev,w=who;try{if(await load(()=>who===w&&rev===r&&!busy&&!ui.edit))render()}catch{}};
 // A copy of every row the director may see, for safe keeping. The database leaves out income and habits that are not shared.
 const TABLES={members:['id'],goals:['member_id'],income:['member_id'],habits:['member_id'],habit_log:['member_id','week'],courses:['id'],production:['member_id','year','month'],incentives:['member_id','milestone'],activity_log:['member_id','activity','period'],activity_entries:['id'],district_totals:['year','month']};
 // Reads page by page, because one request returns at most 1,000 rows
@@ -67,7 +69,7 @@ async function backup(){const names=Object.keys(TABLES),got=await Promise.all(na
 const url=URL.createObjectURL(new Blob([JSON.stringify({app:'ADC Tin Goals',saved:new Date().toISOString(),tables:Object.fromEntries(names.map((t,i)=>[t,got[i]]))},null,1)],{type:'application/json'}));
 const a=document.createElement('a');a.href=url;a.download=`adc-tin-goals-backup-${day(new Date())}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 // Send only what changed since the last save.
-let base=[],queue=Promise.resolve(),busy=0;
+let base=[],queue=Promise.resolve(),busy=0,rev=0;
 const part={goals:a=>({last:a.last,last_cases:a.lastCases,fyc:a.fyc,cases:a.cases,awards:a.awards,activities:a.acts,other_name:a.oName,other_every:a.oEvery,other_min:a.oMin,share_inc:a.shareInc,share_well:a.shareWell,bike:a.bike,seen:a.seen,committed:a.committed}),income:a=>({goal:a.income,other:a.other,avg:a.avg,earned:a.earned}),habits:a=>({p_name:a.p.t,p_times:a.p.n,m_name:a.m.t,m_times:a.m.n,chosen:a.wellSet})};
 async function send(was,now){for(const a of now){const o=was.find(x=>x.id===a.id);if(!o)continue;const id=a.id;
 if(a.cy!==o.cy&&!need(await db.from('members').update({career:a.cy||null}).eq('id',id).select('id')).length)throw new Error('refused');
@@ -84,9 +86,9 @@ for(const k in a.given)if(!o.given[k])need(await db.from('incentives').insert({m
 for(const k in o.given)if(!a.given[k])need(await db.from('incentives').delete().match({member_id:id,milestone:k}));
 for(const t of['income','habits','goals']){const x=part[t](o),y=part[t](a),d=Object.fromEntries(Object.entries(y).filter(([k,v])=>!same(v,x[k])));
 if(Object.keys(d).length&&!need(await db.from(t).update(d).eq('member_id',id).select('member_id')).length)throw new Error('refused')}}}
-const store=()=>{const now=copy(team);busy++;const job=queue.then(async()=>{try{await send(base,now);base=now;return true}catch(e){console.error(e);prev=null;toast(e.code==='P0001'?e.message:"That didn't save. Check your connection and try again.");try{await load();render()}catch{}return false}finally{busy--}});queue=job;return job};
+const store=()=>{const now=copy(team);busy++;rev++;const job=queue.then(async()=>{try{await send(base,now);base=now;return true}catch(e){console.error(e);prev=null;toast(e.code==='P0001'?e.message:"That didn't save. Check your connection and try again.");try{await load();render()}catch{}return false}finally{busy--}});queue=job;return job};
 const change=(fn,msg)=>{prev=JSON.stringify(team);fn();derive();render();return store().then(ok=>{if(ok&&msg)toast(msg);return ok})};
-const toast=m=>{$('toast').hidden=false;$('undo').hidden=!prev;$('toast').firstChild.textContent=m;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,7000)};
+const toast=m=>{$('toast').hidden=false;$('undo').hidden=!prev;$('toast').firstChild.textContent=m;clearTimeout(timer);timer=setTimeout(()=>{$('toast').hidden=true;prev=null},7000)};
 const pace=a=>{const m=Math.max(0,...Object.keys(a.ytd).map(Number)),y=a.ytd[m]||{f:0,c:0},plan=a.fyc*m/12;return{m,f:y.f,c:y.c,plan,gap:y.f-plan,left:Math.max(0,a.fyc-y.f),need:m<12?Math.max(0,a.fyc-y.f)/(12-m):0}};
 const verdict=(a,p)=>!a.fyc?'No sales goal set yet':!p.m?'Waiting for the first monthly figures':p.f>=a.fyc?'Goal reached':p.gap>=0?`${$$(p.gap)} ahead of plan`:`${$$(-p.gap)} behind plan`;
 const habitWeeks=a=>Object.entries(a.log).filter(([w,v])=>w>=a.committed&&(v.p||0)>=a.p.n&&(v.m||0)>=a.m.n).length;
@@ -321,8 +323,9 @@ document.addEventListener('change',e=>{const t=e.target;if(t.id==='bike'){me().b
 document.addEventListener('toggle',e=>{const t=e.target;if(t.id==='miles')ui.miles=t.open;if(t.id==='act-how')ui.how=t.open;if(['cbform','cbaim'].includes(t.id))ui[t.id]=t.open;if(t.className==='log')ui.logs={...ui.logs,[t.id.slice(4)]:t.open};if(t.className==='goals')ui.g={...ui.g,[t.dataset.id]:t.open}},true);
 const ticked=()=>[...document.querySelectorAll('[name=act]:checked')].map(x=>x.value);
 const actProblem=()=>{const t=ticked();return t.includes('other')&&!$('o-n').value.trim()?'Type your own activity, or untick Other.':t.length<MIN_ACTS?`Choose at least ${MIN_ACTS} activities. You have ${t.length}.`:''};
-document.addEventListener('submit',e=>{e.preventDefault();const k=e.target.dataset.f;if(LOCKED.includes(k)&&me().committed)return;for(const i of['c-t','a-n','l-note'])if($(i)?.required&&!$(i).value.trim())return toast('Please type a name first');if(k==='renew'&&!/\d/.test($('i-oth2').value))return toast('Type an amount, or 0 if you have none.');if(k==='sales'&&$('aw-other').checked&&!$('aw-t').value.trim()){$('aw-t').focus();return toast('Type what you are aiming for, or untick Other.')}if(k==='in')return signIn();if(k==='join')return join();if(k==='agent')return addAgent();if(k==='q1')return saveQ1();if(k==='activity'){const m=actProblem();if(m){$('act-msg').textContent=m;$('act-msg').hidden=false;return}}change(()=>{save[k](me());ui.edit=null;ui.after=k},'Saved');$('next')?.scrollIntoView({block:'nearest'})});
-$('undo').onclick=()=>{if(prev){team=JSON.parse(prev);prev=null;derive();store();render()}$('toast').hidden=true};
+document.addEventListener('submit',e=>{e.preventDefault();const k=e.target.dataset.f;if(LOCKED.includes(k)&&me().committed)return;for(const i of['c-t','a-n','l-note'])if($(i)?.required&&!$(i).value.trim())return toast('Please type a name first');if(k==='renew'&&!/\d/.test($('i-oth2').value))return toast('Type an amount, or 0 if you have none.');if(k==='sales'&&$('aw-other').checked&&!$('aw-t').value.trim()){$('aw-t').focus();return toast('Type what you are aiming for, or untick Other.')}if(k==='in')return signIn();if(k==='join')return join();if(k==='agent')return addAgent();if(k==='q1')return saveQ1();if(k==='activity'){const m=actProblem();if(m){$('act-msg').textContent=m;$('act-msg').hidden=false;return}}change(()=>{save[k](me());ui.edit=null;ui.after=k},'Saved').then(ok=>{if(ok&&k==='prod')fresh()}); // the district total comes from the database
+$('next')?.scrollIntoView({block:'nearest'})});
+$('undo').onclick=()=>{if(prev){team=JSON.parse(prev);prev=null;derive();store().then(ok=>{if(ok&&ui.view==='lead')fresh()});render()}$('toast').hidden=true};
 async function addAgent(){prev=null;const{data,error}=await db.from('members').insert({name:$('a-n').value.trim()}).select('id').single();if(error)return toast("Couldn't add them. Please try again.");ui.edit=null;await load();render();toast('Agent added. Next, get their sign-in link.');document.querySelector(`[data-do=invite][data-id="${data.id}"]`)?.scrollIntoView({block:'center'})}
 // Signing in
 const token=()=>/^#join=([0-9a-f]{64})$/.exec(location.hash)?.[1];
@@ -343,15 +346,17 @@ const hold=on=>{const b=document.querySelector('.gate .go');if(b)b.disabled=on};
 async function signIn(){say('');hold(true);const{error}=await db.auth.signInWithPassword({email:$('g-e').value.trim(),password:$('g-p').value});if(error){hold(false);return say(error.status===400?'That email or password is not right. First time here? Open your one-time sign-in link to set them up.':"Can't sign in right now. Please try again.")}open()}
 async function join(){if($('g-p').value!==$('g-p2').value)return say('The two passwords are different.');say('');hold(true);const email=$('g-e').value.trim(),password=$('g-p').value,r=await call({token:token(),email,password});if(r.error){hold(false);return say(r.error)}
 history.replaceState(null,'',location.pathname);const{error}=await db.auth.signInWithPassword({email,password});error?gate():open()}
-async function open(){page('Goals '+YEAR,'<p>Loading your goals...</p>');try{const{data:{user}}=await db.auth.getUser();if(!user){await db.auth.signOut({scope:'local'});return gate()}
+// A weak signal is not a sign-out.
+const weak=e=>e?.name==='AuthRetryableFetchError';
+async function open(){page('Goals '+YEAR,'<p>Loading your goals...</p>');try{const{data:{user},error}=await db.auth.getUser();if(weak(error))throw error;if(!user){await db.auth.signOut({scope:'local'});return gate()}
 who=need(await db.from('members').select('id,name,role').eq('user_id',user.id).maybeSingle());if(!who){await db.auth.signOut({scope:'local'});page('Sign in','<p class="due">This sign-in is not on the team any more. Please ask your director.</p>');return}
 await load();ui={view:who.role==='director'?'lead':'mine',id:who.id,edit:null,g:{},phone:who.role!=='director'&&!onIcon()&&!phoneSeen()};if(ui.phone)phoneSeen(true);render()}catch(e){console.error(e);page('Goals '+YEAR,"<p class=\"due\">Can't load your goals. Check your internet.</p><div><button data-do=\"retry\">Try again</button></div>")}}
 act.retry=()=>open();
 addEventListener('change',e=>{if(e.target.name==='act'){$('act-own').hidden=!$('act-other').checked;if(e.target.id==='act-other'&&e.target.checked)$('o-n').focus()}if($('act-msg')&&!$('act-msg').hidden){const m=actProblem();$('act-msg').textContent=m;$('act-msg').hidden=!m}if(e.target.id==='aw-other'){$('aw-own').hidden=!e.target.checked;if(e.target.checked)$('aw-t').focus()}if(e.target.name==='aw')$('aw-n').textContent=chosen(document.querySelectorAll('[name=aw]:checked').length)});
 addEventListener('hashchange',()=>{if(token())gate()});
 // Fresh figures when someone comes back to the app, unless they are in the middle of something
-document.addEventListener('visibilitychange',async()=>{if(document.visibilityState!=='visible'||!who||ui.edit||busy)return;try{await load();render()}catch{}});
-(async()=>{if(token())return gate();const{data:{session}}=await db.auth.getSession();session?open():gate()})();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')fresh()});
+(async()=>{if(token())return gate();const{data:{session},error}=await db.auth.getSession();session||weak(error)?open():gate()})();
 let w0=$('main').clientWidth;const ro=new ResizeObserver(()=>{const w=$('main').clientWidth;if(w!==w0){w0=w;if(who&&$('title').className)fitTitle();if(who&&team.length){draw();road()}}});ro.observe($('main'));
 
 }
